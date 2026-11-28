@@ -1102,6 +1102,12 @@ function cancelBooking(bookingId, userId, reason = 'Student voluntary cancellati
       db.prepare("UPDATE access_passes SET status = 'REVOKED' WHERE pass_id = ?").run(booking.pass_id);
     }
 
+    db.prepare(`
+      UPDATE session_grants
+      SET status = 'REVOKED', revoked_at = datetime('now'), revocation_reason = ?
+      WHERE booking_id = ? AND status != 'REVOKED'
+    `).run(reason, bookingId);
+
     const otherActive = db.prepare(`
       SELECT booking_id FROM bookings
       WHERE machine_id = ? AND booking_date = ? AND status IN ('CONFIRMED', 'CHECKED_IN') AND booking_id != ?
@@ -1220,6 +1226,12 @@ async function processNoShows({ bookingId = null, slotId = null, bookingDate = n
       if (b.pass_id) {
         db.prepare("UPDATE access_passes SET status = 'EXPIRED' WHERE pass_id = ?").run(b.pass_id);
       }
+
+      db.prepare(`
+        UPDATE session_grants
+        SET status = 'REVOKED', revoked_at = datetime('now'), revocation_reason = ?
+        WHERE booking_id = ? AND status != 'REVOKED'
+      `).run(`No-show penalty applied`, b.booking_id);
 
       const otherActive = db.prepare(`
         SELECT booking_id FROM bookings
