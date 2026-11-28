@@ -225,6 +225,12 @@ function recordCheckOut(bookingOrPassId, operatorId = 'usr-watchman-ram', notes 
       db.prepare("UPDATE access_passes SET status = 'USED' WHERE pass_id = ?").run(booking.pass_id);
     }
 
+    db.prepare(`
+      UPDATE session_grants
+      SET status = 'EXPIRED', revoked_at = datetime('now'), revocation_reason = 'Session checked out'
+      WHERE booking_id = ? AND status != 'REVOKED'
+    `).run(booking.booking_id);
+
     db.prepare("UPDATE bookings SET status = 'COMPLETED' WHERE booking_id = ?").run(booking.booking_id);
 
     // Free workstation if no other active booking today

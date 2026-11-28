@@ -1,0 +1,72 @@
+---
+- name: FairLab Ubuntu workstation baseline
+  hosts: fairlab_workstations
+  become: true
+  vars:
+    supported_ubuntu_versions:
+      - '24.04'
+      - '26.04'
+    # Supply one or more institutional administrator public keys through an
+    # encrypted inventory/Ansible Vault; never store private keys here.
+    management_authorized_keys: []
+    management_user: "{{ ansible_user }}"
+  tasks:
+    - name: Read Ubuntu release
+      ansible.builtin.slurp:
+        src: /etc/os-release
+      register: os_release
+
+    - name: Reject unsupported Ubuntu release
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == 'Ubuntu'
+          - ansible_distribution_version in supported_ubuntu_versions
+        fail_msg: "FairLab supports only Ubuntu 24.04 and 26.04"
+
+    - name: Set standard hostname from inventory
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: Install baseline management tools
+      ansible.builtin.package:
+        name:
+          - pciutils
+          - usbutils
+          - systemd
+          - openssh-server
+        state: present
+
+    - name: Refuse password SSH cutover without an administrator recovery key
+      ansible.builtin.assert:
+        that:
+          - management_authorized_keys | length > 0
+        fail_msg: >-
+          Refusing to disable PasswordAuthentication: provide at least one
+          management_authorized_keys entry through Ansible Vault/inventory.
+
+    - name: Install approved administrator public keys before SSH hardening
+      ansible.posix.authorized_key:
+        user: "{{ management_user }}"
+        key: "{{ item }}"
+        state: present
+      loop: "{{ management_authorized_keys }}"
+
+    - name: Set SSH to deny password authentication
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+      notify: Restart ssh
+
+    - name: Disable direct root SSH login
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+      notify: Restart ssh
+
+  handlers:
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
