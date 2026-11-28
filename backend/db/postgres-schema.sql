@@ -260,6 +260,111 @@ CREATE TABLE IF NOT EXISTS policy_config (
   updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS workstation_agents (
+  workstation_id VARCHAR(64) PRIMARY KEY,
+  hostname VARCHAR(128) NOT NULL,
+  os_distribution VARCHAR(64),
+  os_version VARCHAR(32),
+  kernel VARCHAR(128),
+  agent_version VARCHAR(32),
+  agent_status VARCHAR(32) NOT NULL DEFAULT 'UNKNOWN',
+  capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status VARCHAR(32) NOT NULL DEFAULT 'UNKNOWN',
+  last_seen_at TIMESTAMPTZ,
+  registered_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS hardware_observations (
+  observation_id VARCHAR(64) PRIMARY KEY,
+  workstation_id VARCHAR(64) NOT NULL REFERENCES workstation_agents(workstation_id) ON DELETE CASCADE,
+  observation_type VARCHAR(32) NOT NULL,
+  observed_data JSONB NOT NULL,
+  observed_at TIMESTAMPTZ NOT NULL,
+  source VARCHAR(32) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS hardware_baselines (
+  workstation_id VARCHAR(64) PRIMARY KEY REFERENCES workstation_agents(workstation_id) ON DELETE CASCADE,
+  observation_id VARCHAR(64) NOT NULL REFERENCES hardware_observations(observation_id),
+  approved_by VARCHAR(64) NOT NULL,
+  approved_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS endpoint_events (
+  event_id VARCHAR(64) PRIMARY KEY,
+  workstation_id VARCHAR(64) NOT NULL REFERENCES workstation_agents(workstation_id) ON DELETE CASCADE,
+  event_type VARCHAR(64) NOT NULL,
+  severity VARCHAR(16) NOT NULL,
+  occurred_at TIMESTAMPTZ NOT NULL,
+  evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS session_grants (
+  grant_id VARCHAR(64) PRIMARY KEY,
+  booking_id VARCHAR(64) NOT NULL REFERENCES bookings(booking_id),
+  student_id VARCHAR(64) NOT NULL REFERENCES users(user_id),
+  workstation_id VARCHAR(64) NOT NULL,
+  valid_from TIMESTAMPTZ NOT NULL,
+  valid_until TIMESTAMPTZ NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','ACTIVE','EXPIRED','REVOKED')),
+  issued_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  revoked_at TIMESTAMPTZ,
+  revocation_reason TEXT,
+  UNIQUE(booking_id)
+);
+
+CREATE TABLE IF NOT EXISTS session_events (
+  event_id VARCHAR(64) PRIMARY KEY,
+  grant_id VARCHAR(64) REFERENCES session_grants(grant_id),
+  workstation_id VARCHAR(64) NOT NULL,
+  student_id VARCHAR(64) NOT NULL,
+  event_type VARCHAR(32) NOT NULL,
+  occurred_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  result VARCHAR(32) NOT NULL,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS security_events (
+  event_id VARCHAR(64) PRIMARY KEY,
+  workstation_id VARCHAR(64),
+  event_type VARCHAR(64) NOT NULL,
+  severity VARCHAR(16) NOT NULL,
+  observed_at TIMESTAMPTZ NOT NULL,
+  evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+  status VARCHAR(20) NOT NULL DEFAULT 'OPEN'
+);
+
+CREATE TABLE IF NOT EXISTS incidents (
+  incident_id VARCHAR(64) PRIMARY KEY,
+  workstation_id VARCHAR(64),
+  severity VARCHAR(16) NOT NULL,
+  title VARCHAR(160) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+  description TEXT,
+  baseline_observation JSONB,
+  observed_observation JSONB,
+  investigator_id VARCHAR(64),
+  disposition TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS endpoint_outbox_events (
+  event_id VARCHAR(64) PRIMARY KEY,
+  destination_workstation_id VARCHAR(64),
+  event_type VARCHAR(64) NOT NULL,
+  payload JSONB NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL UNIQUE,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  lease_until TIMESTAMPTZ,
+  published_at TIMESTAMPTZ,
+  acknowledged_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Non-destructive migrations for existing PostgreSQL tables
 ALTER TABLE student_fairness ADD COLUMN IF NOT EXISTS total_hours_used NUMERIC(8, 2) NOT NULL DEFAULT 0.0;
 ALTER TABLE student_fairness ADD COLUMN IF NOT EXISTS high_demand_count INT NOT NULL DEFAULT 0;

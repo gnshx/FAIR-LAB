@@ -69,6 +69,27 @@ class PostgresAdapter {
     return this.pool.query(sql);
   }
 
+  prepare(sql) {
+    const pgSql = convertSqlPlaceholders(sql);
+    return {
+      get: async (params = []) => {
+        const arr = Array.isArray(params) ? params : [params];
+        const res = await this.pool.query(pgSql, arr);
+        return res.rows[0] || null;
+      },
+      all: async (params = []) => {
+        const arr = Array.isArray(params) ? params : [params];
+        const res = await this.pool.query(pgSql, arr);
+        return res.rows;
+      },
+      run: async (params = []) => {
+        const arr = Array.isArray(params) ? params : [params];
+        const res = await this.pool.query(pgSql, arr);
+        return { changes: res.rowCount, lastInsertRowid: null };
+      }
+    };
+  }
+
   async transaction(fn) {
     const client = await this.pool.connect();
     try {

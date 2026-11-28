@@ -4,6 +4,14 @@ const config = require('../config');
 let db = null;
 
 function getDb() {
+  const isPostgres = process.env.DB_DIALECT === 'postgres' ||
+    /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '');
+
+  if (isPostgres) {
+    const { getDb: getUnifiedDb } = require('./index');
+    return getUnifiedDb();
+  }
+
   if (!db) {
     db = new Database(config.DB_PATH);
     db.pragma('journal_mode = WAL');
@@ -337,6 +345,89 @@ function initializeSchema(database) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS workstation_agents (
+      workstation_id TEXT PRIMARY KEY,
+      hostname TEXT NOT NULL,
+      os_distribution TEXT,
+      os_version TEXT,
+      kernel TEXT,
+      agent_version TEXT,
+      agent_status TEXT NOT NULL DEFAULT 'UNKNOWN',
+      capabilities TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'UNKNOWN',
+      last_seen_at TEXT,
+      registered_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS hardware_observations (
+      observation_id TEXT PRIMARY KEY,
+      workstation_id TEXT NOT NULL,
+      observation_type TEXT NOT NULL,
+      observed_data TEXT NOT NULL,
+      observed_at TEXT NOT NULL,
+      source TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS hardware_baselines (
+      workstation_id TEXT PRIMARY KEY,
+      observation_id TEXT NOT NULL,
+      approved_by TEXT NOT NULL,
+      approved_at TEXT NOT NULL,
+      FOREIGN KEY (observation_id) REFERENCES hardware_observations(observation_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS endpoint_events (
+      event_id TEXT PRIMARY KEY,
+      workstation_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      occurred_at TEXT NOT NULL,
+      evidence TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS incidents (
+      incident_id TEXT PRIMARY KEY,
+      workstation_id TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      description TEXT,
+      baseline_observation TEXT,
+      observed_observation TEXT,
+      investigator_id TEXT,
+      disposition TEXT,
+      created_at TEXT NOT NULL,
+      resolved_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS session_grants (
+      grant_id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL REFERENCES bookings(booking_id),
+      student_id TEXT NOT NULL REFERENCES users(user_id),
+      workstation_id TEXT NOT NULL,
+      valid_from TEXT NOT NULL,
+      valid_until TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING', 'ACTIVE', 'EXPIRED', 'REVOKED')),
+      issued_at TEXT NOT NULL DEFAULT (datetime('now')),
+      revoked_at TEXT,
+      revocation_reason TEXT,
+      UNIQUE(booking_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS session_events (
+      event_id TEXT PRIMARY KEY,
+      grant_id TEXT REFERENCES session_grants(grant_id),
+      workstation_id TEXT NOT NULL,
+      student_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      occurred_at TEXT NOT NULL,
+      result TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '{}'
+    );
+
     CREATE INDEX IF NOT EXISTS idx_workstations_lab ON workstations(lab_id, status);
     CREATE INDEX IF NOT EXISTS idx_workstations_block ON workstations(lab_id, block_code, row_num, seat_num);
     CREATE INDEX IF NOT EXISTS idx_workstations_label ON workstations(display_label);
@@ -353,6 +444,8 @@ function initializeSchema(database) {
     CREATE INDEX IF NOT EXISTS idx_timetable_lab_day ON lab_timetable(lab_id, day_of_week, is_active);
     CREATE INDEX IF NOT EXISTS idx_overrides_date ON lab_date_overrides(lab_id, override_date);
     CREATE INDEX IF NOT EXISTS idx_tickets_date ON ticket_releases(lab_id, release_date, status);
+    CREATE INDEX IF NOT EXISTS idx_endpoint_events_workstation ON endpoint_events(workstation_id, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_incidents_workstation ON incidents(workstation_id, status, created_at);
   `);
 
   // Non-destructive column migrations for existing databases

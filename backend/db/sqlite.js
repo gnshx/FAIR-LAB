@@ -78,7 +78,22 @@ class SqliteAdapter {
   }
 
   prepare(sql) {
-    return this.db.prepare(this._normalizeSql(sql));
+    const statement = this.db.prepare(this._normalizeSql(sql));
+    return {
+      get: (params = []) => {
+        const arr = Array.isArray(params) ? params : [params];
+        return statement.get(...arr);
+      },
+      all: (params = []) => {
+        const arr = Array.isArray(params) ? params : [params];
+        return statement.all(...arr);
+      },
+      run: (params = []) => {
+        const arr = Array.isArray(params) ? params : [params];
+        const info = statement.run(...arr);
+        return { changes: info.changes, lastInsertRowid: info.lastInsertRowid };
+      }
+    };
   }
 
   close() {
