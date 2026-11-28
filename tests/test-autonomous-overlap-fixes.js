@@ -16,7 +16,12 @@ const {
 async function testAutonomousAndOverlap() {
   console.log('🧪 Starting Autonomous Allocation & Overlap Resilience Verification...');
   const db = getDb();
-  const testDate = `2026-11-${Math.floor(21 + Math.random() * 6)}`;
+  // Keep this regression test valid as calendar time advances. A fixed 2026
+  // fixture became a past booking and therefore correctly failed production
+  // validation rather than exercising the allocation scenario.
+  const future = new Date();
+  future.setUTCDate(future.getUTCDate() + 2);
+  const testDate = future.toISOString().slice(0, 10);
 
   // Clean any test data in FK-safe order
   db.prepare("DELETE FROM access_passes WHERE user_id LIKE 'usr-test-overlap-%'").run();
