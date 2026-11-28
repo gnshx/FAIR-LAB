@@ -30,6 +30,9 @@ const bookingRoutes = require('./routes/bookings');
 const accessRoutes = require('./routes/access');
 const fairnessRoutes = require('./routes/fairness');
 const adminRoutes = require('./routes/admin');
+const endpointRoutes = require('./routes/endpoints');
+const accessGrantRoutes = require('./routes/accessGrants');
+const incidentRoutes = require('./routes/incidents');
 
 const app = express();
 const server = http.createServer(app);
@@ -175,6 +178,9 @@ apiRouter.use('/bookings', bookingRoutes);
 apiRouter.use('/access', accessRoutes);
 apiRouter.use('/fairness', fairnessRoutes);
 apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/endpoints', endpointRoutes);
+apiRouter.use('/access-grants', accessGrantRoutes);
+apiRouter.use('/incidents', incidentRoutes);
 
 // Notifications endpoints (HLD Section 8 & 9)
 apiRouter.get('/notifications', requireUser, (req, res) => {
@@ -301,6 +307,9 @@ apiRouter.delete('/booking-requests/:id', requireUser, (req, res) => {
 // Mount under both /api and /api/v1
 app.use('/api/v1', apiRouter);
 app.use('/api', apiRouter);
+app.use('/api/v2/endpoints', endpointRoutes);
+app.use('/api/v2/access', accessGrantRoutes);
+app.use('/api/v2/incidents', incidentRoutes);
 
 // Serve Frontend Static build
 const frontendDist = path.join(__dirname, '../frontend/dist');

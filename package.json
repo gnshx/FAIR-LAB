@@ -15,6 +15,7 @@
     "test:reset": "node tests/test-semester-reset.js",
     "test:security": "node tests/test-qr-security.js",
     "test:postgres": "node tests/test-app-on-postgres.js",
+    "test:endpoint-pilot": "node tests/test-endpoint-pilot.js",
     "benchmark:fairness": "node tests/benchmark-fairness-50seeds.js",
     "demo:live": "node demo-live-defense.js"
   },

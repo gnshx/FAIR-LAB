@@ -1,0 +1,43 @@
+/* Phase 3 pilot acceptance: endpoint identity, inventory baseline and idempotent events. */
+const assert = require('assert');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const http = require('http');
+const path = require('path');
+
+const port = 5199;
+const dbPath = path.join('/tmp', `fairlab-endpoint-pilot-${process.pid}.db`);
+const token = 'endpoint-test-token-which-is-long-enough';
+function request(method, pathname, body, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const payload = body ? JSON.stringify(body) : '';
+    const req = http.request({ hostname: '127.0.0.1', port, path: pathname, method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers } }, res => {
+      let text = ''; res.on('data', c => { text += c; }); res.on('end', () => {
+        let parsed = {}; try { parsed = text ? JSON.parse(text) : {}; } catch { parsed = { raw: text }; }
+        resolve({ status: res.statusCode, body: parsed });
+      });
+    });
+    req.on('error', reject); req.end(payload);
+  });
+}
+async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await request('GET', '/health')).status === 200) return; } catch {} await new Promise(r => setTimeout(r, 100)); } throw new Error('server did not start'); }
+
+(async () => {
+  const child = spawn(process.execPath, ['backend/server.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(port), FAIRLAB_DB_PATH: dbPath, ENDPOINT_TOKENS_JSON: JSON.stringify({ 'L106-PC-01': token }), JWT_SECRET: 'jwt-test-secret-that-is-at-least-16', HMAC_SECRET: 'hmac-test-secret-that-is-at-least-16', NODE_ENV: 'test' } });
+  try {
+    await waitForServer();
+    const register = { workstationId: 'L106-PC-01', hostname: 'l106-pc-01', os: { distribution: 'ubuntu', version: '24.04', kernel: '6.8.0-test' }, agent: { version: '1.0.0', capabilities: ['hardware_inventory', 'usb_events'] } };
+    let r = await request('POST', '/api/v2/endpoints/register', register, { 'x-endpoint-token': token }); assert.equal(r.status, 201);
+    r = await request('POST', '/api/v2/endpoints/heartbeat', { workstationId: 'L106-PC-01', agentVersion: '1.0.0', osVersion: '24.04', agentStatus: 'HEALTHY', capabilities: ['hardware_inventory'] }, { 'x-endpoint-token': token }); assert.equal(r.status, 200);
+    r = await request('POST', '/api/v2/endpoints/L106-PC-01/inventory', { observation: { gpu: { pci: '10de:1eb8', model: 'NVIDIA' }, serial: 'pc-01' } }, { 'x-endpoint-token': token }); assert.equal(r.status, 201); assert.equal(r.body.inventoryState, 'UNKNOWN'); const observationId = r.body.observationId;
+    // Dev-mode administrator identity remains available to the existing test harness.
+    r = await request('POST', '/api/v2/endpoints/L106-PC-01/inventory/approve', { observationId }, { 'x-user-id': 'usr-admin-sharma' }); assert.equal(r.status, 200);
+    r = await request('POST', '/api/v2/endpoints/L106-PC-01/inventory', { observation: { gpu: { pci: '10de:1eb8', model: 'NVIDIA' }, serial: 'pc-01' } }, { 'x-endpoint-token': token }); assert.equal(r.body.inventoryState, 'EXPECTED');
+    r = await request('POST', '/api/v2/endpoints/L106-PC-01/inventory', { observation: { gpu: null, serial: 'pc-01' } }, { 'x-endpoint-token': token }); assert.equal(r.status, 201); assert.equal(r.body.inventoryState, 'CHANGED'); assert.ok(r.body.incidentId);
+    const event = { eventId: 'event-test-001', eventType: 'USB_ADDED', severity: 'MEDIUM', occurredAt: new Date().toISOString(), evidence: { vid: '1234' } };
+    assert.equal((await request('POST', '/api/v2/endpoints/L106-PC-01/events', event, { 'x-endpoint-token': token })).status, 202);
+    assert.equal((await request('POST', '/api/v2/endpoints/L106-PC-01/events', event, { 'x-endpoint-token': token })).status, 202);
+    assert.equal((await request('POST', '/api/v2/endpoints/heartbeat', { workstationId: 'L106-PC-02', agentVersion: '1', osVersion: '24.04', agentStatus: 'HEALTHY', capabilities: [] }, { 'x-endpoint-token': token })).status, 503);
+    console.log('PASS: Phase 3 endpoint pilot acceptance tests');
+  } finally { child.kill('SIGTERM'); fs.rmSync(dbPath, { force: true }); fs.rmSync(`${dbPath}-wal`, { force: true }); fs.rmSync(`${dbPath}-shm`, { force: true }); }
+})().catch(err => { console.error(err); process.exit(1); });
