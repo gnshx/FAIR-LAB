@@ -13,6 +13,7 @@ RUN cd backend && npm install --omit=dev
 COPY backend/ ./backend/
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
+ENV NODE_ENV=production
 ENV PORT=5000
 ENV HOST=0.0.0.0
 EXPOSE 5000

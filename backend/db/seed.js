@@ -2,6 +2,7 @@ const { getDb } = require('./database');
 const crypto = require('crypto');
 const config = require('../config');
 const { hashPassword } = require('../middleware/auth');
+const { isDemoMode } = require('../config');
 
 function getTodayDateString(date = new Date()) {
   try {
@@ -297,12 +298,18 @@ function ensureTodayBookingsSeeded(db) {
       usedUserSlots.add(`${chosenUser}:${sId}`);
       usedMachineSlots.add(`${machineId}:${sId}`);
       const bid = `L106-SEED-${today.replace(/-/g, '')}-${String(bSeq++).padStart(4, '0')}`;
-      insertBooking.run(
-        bid, null, chosenUser, machineId, sId, today,
-        slotMeta.start, slotMeta.end, slotMeta.durationMinutes,
-        demandLevel, demandLevel === 'HIGH_DEMAND' ? 1.8 : 0.6,
-        semId, 'CONFIRMED', `${today} 08:30:00`, `${today} 08:35:00`
-      );
+      try {
+        insertBooking.run(
+          bid, null, chosenUser, machineId, sId, today,
+          slotMeta.start, slotMeta.end, slotMeta.durationMinutes,
+          demandLevel, demandLevel === 'HIGH_DEMAND' ? 1.8 : 0.6,
+          semId, 'CONFIRMED', `${today} 08:30:00`, `${today} 08:35:00`
+        );
+      } catch (err) {
+        // Demo occupancy is cosmetic: skip rows that collide with real or
+        // concurrently-seeded bookings (overlap triggers) instead of crashing boot.
+        if (!String(err.code || '').startsWith('SQLITE_CONSTRAINT')) throw err;
+      }
     }
   }
 
@@ -347,10 +354,24 @@ async function seedDatabase() {
   const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
   if (userCount > 0) {
     ensureLayoutUpgraded(db);
-    try {
-      const defaultHash = hashPassword('demo');
-      db.prepare('UPDATE users SET password_hash = ? WHERE password_hash IS NULL').run(defaultHash);
-    } catch {}
+    // A well-known default password is only acceptable for demo/dev databases. In a real
+    // deployment accounts stay password-less until set via `node backend/scripts/set-password.js`.
+    if (isDemoMode()) {
+      try {
+        const defaultHash = hashPassword('demo');
+        db.prepare('UPDATE users SET password_hash = ? WHERE password_hash IS NULL').run(defaultHash);
+      } catch {}
+    } else {
+      try {
+        const { verifyPassword } = require('../middleware/auth');
+        const admins = db.prepare("SELECT email, password_hash FROM users WHERE role = 'admin' AND password_hash IS NOT NULL").all();
+        const weak = admins.filter(a => verifyPassword('demo', a.password_hash)).map(a => a.email);
+        if (weak.length) {
+          console.warn(`[Security] ${weak.length} admin account(s) still use the default "demo" password: ${weak.join(', ')}. ` +
+            'Rotate with: FAIRLAB_NEW_PASSWORD=... node backend/scripts/set-password.js <email>');
+        }
+      } catch {}
+    }
     ensureTodayBookingsSeeded(db);
     console.log('[Seed] Database already populated (84 workstations verified).');
     return;
@@ -538,7 +559,7 @@ async function seedDatabase() {
       'Bhavna Chawla', 'Deepak Chauhan', 'Gauri Kulkarni', 'Yashwant Singh', 'Ritika Jain'
     ];
 
-    const demoHash = hashPassword('demo');
+    const demoHash = isDemoMode() ? hashPassword('demo') : null;
     for (const u of primaryUsers) {
       insertUser.run(u.id, u.name, u.roll, u.email, u.role, JSON.stringify(u.permissions || []), u.dept, null, demoHash);
       if (u.role === 'student') {
