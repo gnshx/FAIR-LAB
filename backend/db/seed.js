@@ -383,7 +383,9 @@ async function seedDatabase() {
         }
       } catch {}
     }
-    ensureTodayBookingsSeeded(db);
+    // Demo occupancy fabricates bookings/queue entries for "today" on real accounts.
+    // Never do that to a production database: only in dev/test or FAIRLAB_DEMO_MODE=1.
+    if (isDemoMode()) ensureTodayBookingsSeeded(db);
     console.log('[Seed] Database already populated (84 workstations verified).');
     return;
   }

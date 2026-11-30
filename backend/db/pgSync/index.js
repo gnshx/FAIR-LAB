@@ -30,6 +30,18 @@ const LOCK_TIMEOUT_MS = Number(process.env.PG_LOCK_TIMEOUT_MS) || 15000;
 // Must exceed connect + lock wait + statement time so a slow-but-valid op is not abandoned.
 const BRIDGE_TIMEOUT_MS = STATEMENT_TIMEOUT_MS + LOCK_TIMEOUT_MS + 15000;
 
+// Rolling window for writer-lock observability (lock wait + transaction time).
+const METRIC_WINDOW = 2000;
+function percentile(sorted, p) {
+  if (!sorted.length) return 0;
+  return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+}
+function summarise(samples) {
+  const sorted = [...samples].sort((a, b) => a - b);
+  return { samples: sorted.length, p50: +percentile(sorted, 50).toFixed(3), p95: +percentile(sorted, 95).toFixed(3),
+    p99: +percentile(sorted, 99).toFixed(3), max: +(sorted[sorted.length - 1] || 0).toFixed(3) };
+}
+
 const WRITE_SQL = /^\s*(?:WITH\b[\s\S]*?\b)?(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|COMMENT)\b/i;
 
 // User-visible parity with the SQLite overlap triggers the app/tests rely on.
@@ -104,6 +116,7 @@ class PgSyncDatabase {
     this.txGen = null;
     this.spSeq = 0;
     this.stmtCache = new Map();
+    this.metricsState = { since: new Date().toISOString(), transactions: 0, rolledBack: 0, autocommitWrites: 0, lockWaitMs: [], txMs: [] };
     this._spawn();
   }
 
@@ -155,6 +168,7 @@ class PgSyncDatabase {
       return this._call({ type: 'stmt_in_tx', sql: text, params, savepoint: `fl_sp_${++this.spSeq}`, expectGen: this.txGen }).value;
     }
     if (WRITE_SQL.test(text)) {
+      this.metricsState.autocommitWrites++;
       return this._call({ type: 'autocommit_write', sql: text, params, lockKey: WRITER_LOCK_KEY }).value;
     }
     return this._call({ type: 'query', sql: text, params }).value;
@@ -210,14 +224,21 @@ class PgSyncDatabase {
         }
       }
 
+      const txStart = process.hrtime.bigint();
       const begin = self._call({ type: 'query', sql: 'BEGIN' });
       self.txGen = begin.generation;
       self.txDepth = 1;
+      const m = self.metricsState;
+      let committed = false;
       try {
+        const lockStart = process.hrtime.bigint();
         self._call({ type: 'query', sql: 'SELECT pg_advisory_xact_lock($1)', params: [WRITER_LOCK_KEY], expectGen: self.txGen });
+        m.lockWaitMs.push(Number(process.hrtime.bigint() - lockStart) / 1e6);
+        if (m.lockWaitMs.length > METRIC_WINDOW) m.lockWaitMs.shift();
         const result = fn(...args);
         if (result && typeof result.then === 'function') throw new TypeError('Transaction function cannot return a promise');
         self._call({ type: 'query', sql: 'COMMIT', expectGen: self.txGen });
+        committed = true;
         return result;
       } catch (err) {
         try { self._call({ type: 'query', sql: 'ROLLBACK' }); } catch { /* connection may be gone; PG already rolled back */ }
@@ -225,6 +246,10 @@ class PgSyncDatabase {
       } finally {
         self.txDepth = 0;
         self.txGen = null;
+        m.transactions++;
+        if (!committed) m.rolledBack++;
+        m.txMs.push(Number(process.hrtime.bigint() - txStart) / 1e6);
+        if (m.txMs.length > METRIC_WINDOW) m.txMs.shift();
       }
     };
     // better-sqlite3 exposes .deferred/.immediate/.exclusive variants. Every
@@ -234,6 +259,13 @@ class PgSyncDatabase {
     runInTransaction.immediate = runInTransaction;
     runInTransaction.exclusive = runInTransaction;
     return runInTransaction;
+  }
+
+  /** Writer-lock observability: is the global lock becoming a bottleneck? */
+  metrics() {
+    const m = this.metricsState;
+    return { since: m.since, transactions: m.transactions, rolledBack: m.rolledBack, autocommitWrites: m.autocommitWrites,
+      writerLockWaitMs: summarise(m.lockWaitMs), transactionMs: summarise(m.txMs), window: METRIC_WINDOW };
   }
 
   close() {

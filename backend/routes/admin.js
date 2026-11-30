@@ -45,6 +45,14 @@ router.get('/settings', requireAdmin, (req, res) => {
   res.json(policy);
 });
 
+// Database writer-lock metrics (PostgreSQL): lock wait + transaction duration percentiles
+// for this replica, to judge whether the global writer lock needs a finer-grained design.
+router.get('/db-metrics', requireAdmin, (req, res) => {
+  const db = getDb();
+  if (typeof db.metrics !== 'function') return res.json({ database: 'sqlite', note: 'Writer-lock metrics are recorded on PostgreSQL only.' });
+  res.json({ database: 'postgresql', instance: process.env.INSTANCE_ID || `fairlab-api-${process.env.PORT || 5000}`, ...db.metrics() });
+});
+
 // Admin Overview aggregated summary
 router.get('/overview', requireAdmin, (req, res) => {
   try {
