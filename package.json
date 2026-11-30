@@ -17,7 +17,12 @@
     "test:postgres": "node tests/test-app-on-postgres.js",
     "test:endpoint-pilot": "node tests/test-endpoint-pilot.js",
     "benchmark:fairness": "node tests/benchmark-fairness-50seeds.js",
-    "demo:live": "node demo-live-defense.js"
+    "demo:live": "node demo-live-defense.js",
+    "db:migrate": "node backend/db/migrate.js",
+    "db:backup": "bash backend/scripts/pg-backup.sh",
+    "db:restore": "bash backend/scripts/pg-restore.sh",
+    "test:schema-parity": "node tests/test-schema-parity.js",
+    "test:pg-runtime": "node tests/test-postgres-runtime.js"
   },
   "keywords": [
     "gpu",

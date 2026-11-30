@@ -13,7 +13,8 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./backend/db/postgres-schema.sql:/docker-entrypoint-initdb.d/init.sql
+      # Schema is owned by the application's ordered migrations
+      # (backend/db/migrations/pg), applied automatically at API startup.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fairlab_admin} -d ${POSTGRES_DB:-fairlab_db}"]
       interval: 5s
