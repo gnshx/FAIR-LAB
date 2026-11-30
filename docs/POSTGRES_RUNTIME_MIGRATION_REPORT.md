@@ -1,5 +1,10 @@
 # FairLab — PostgreSQL Runtime Migration: Completion Report
 
+> **Correction (2026-12-01, found during cutover work):** check 10.2 below passed, but not for the reason stated. The cross-replica **tailer** was broken on PostgreSQL. Its cursor query aliased `AS maxId`; PostgreSQL folds that to `maxid`, so the cursor was `NaN` and every tick failed silently. Events reached the other replica only because that replica's outbox **publisher** claimed the PENDING rows itself. The failure surfaced in maintenance mode, where the publisher is paused.
+> - **Fixed:** snake_case alias, plus a rate-limited warning instead of a silent `catch`.
+> - **Guarded:** a new tailer-only check (10.4) inserts an already-PUBLISHED event that only the tailer can deliver.
+> - **Re-run:** runtime acceptance is now **35/35**. See `docs/SQLITE_TO_POSTGRES_PRODUCTION_CUTOVER.md`.
+
 **Branch:** `security-hardening` (not merged to `main`)
 **Date:** 2026-12-01
 **Verdict:** The real FairLab server — API routes, booking/fairness services, the autonomous allocation worker, the outbox publisher/tailer and the seed — runs on PostgreSQL 16, with two replicas sharing one database. The full existing regression suite passes on both PostgreSQL and SQLite. **One item is still open: the deployed VM has not been cut over, and live data still lives in SQLite** (§8).

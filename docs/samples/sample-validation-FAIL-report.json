@@ -1,0 +1,395 @@
+{
+  "tool": "fairlab-migration-validator",
+  "version": 1,
+  "generatedAt": "2026-11-30T21:27:49.549Z",
+  "source": "/home/student/fairlab-cutover/final/fairlab-sqlite-2026-11-30T21-21-55-758Z.db",
+  "target": "postgresql://postgres:***@127.0.0.1:5432/fairlab_prod",
+  "status": "FAIL",
+  "criticalFailures": 3,
+  "checks": [
+    {
+      "id": "schema_migrations",
+      "category": "schema",
+      "critical": true,
+      "ok": true,
+      "summary": "4/4 migrations applied",
+      "details": []
+    },
+    {
+      "id": "provenance",
+      "category": "schema",
+      "critical": true,
+      "ok": true,
+      "summary": "target was imported from this exact source file (dm-fc719e4d-0b9a-406a-82d2-b18a6b00633a)",
+      "details": []
+    },
+    {
+      "id": "table_set",
+      "category": "schema",
+      "critical": true,
+      "ok": true,
+      "summary": "30/30 source tables present in target",
+      "details": []
+    },
+    {
+      "id": "row_counts",
+      "category": "integrity",
+      "critical": true,
+      "ok": false,
+      "summary": "1 table(s) differ",
+      "details": [
+        "ticket_releases: source 3, target 2"
+      ]
+    },
+    {
+      "id": "primary_keys",
+      "category": "integrity",
+      "critical": true,
+      "ok": false,
+      "summary": "key coverage problems",
+      "details": [
+        "ticket_releases: 1 source key(s) missing in target, e.g. rel-conc-2026-12-28"
+      ]
+    },
+    {
+      "id": "content_users_credentials",
+      "category": "users_credentials",
+      "critical": true,
+      "ok": true,
+      "summary": "values identical in users",
+      "details": []
+    },
+    {
+      "id": "content_fairness",
+      "category": "fairness",
+      "critical": true,
+      "ok": true,
+      "summary": "values identical in student_fairness, allocation_history, semesters, allocation_rounds",
+      "details": []
+    },
+    {
+      "id": "content_bookings",
+      "category": "bookings",
+      "critical": true,
+      "ok": true,
+      "summary": "values identical in bookings, booking_requests, booking_preferences, waitlist_entries",
+      "details": []
+    },
+    {
+      "id": "content_schedules",
+      "category": "schedules",
+      "critical": true,
+      "ok": false,
+      "summary": "1 value mismatch(es)",
+      "details": [
+        "lab_timetable[tt-fri-cs401].start_time: source=\"15:00\" target=\"07:00\""
+      ]
+    },
+    {
+      "id": "content_access_audit",
+      "category": "access_audit",
+      "critical": true,
+      "ok": true,
+      "summary": "values identical in access_passes, entry_logs, session_grants, session_events, audit_logs, notifications",
+      "details": []
+    },
+    {
+      "id": "content_outbox",
+      "category": "outbox",
+      "critical": true,
+      "ok": true,
+      "summary": "values identical in outbox_events",
+      "details": []
+    },
+    {
+      "id": "content_endpoints",
+      "category": "endpoints",
+      "critical": true,
+      "ok": true,
+      "summary": "values identical in workstation_agents, hardware_observations, hardware_baselines, endpoint_events, incidents",
+      "details": []
+    },
+    {
+      "id": "content_other",
+      "category": "other",
+      "critical": true,
+      "ok": true,
+      "summary": "no mismatches in remaining tables",
+      "details": []
+    },
+    {
+      "id": "foreign_keys",
+      "category": "integrity",
+      "critical": true,
+      "ok": true,
+      "summary": "41 foreign keys verified, 0 orphans",
+      "details": []
+    },
+    {
+      "id": "booking_overlaps",
+      "category": "bookings",
+      "critical": true,
+      "ok": true,
+      "summary": "machine overlaps=0, student overlaps=0, timed bookings without enforcement window=0",
+      "details": []
+    },
+    {
+      "id": "outbox_order_state",
+      "category": "outbox",
+      "critical": true,
+      "ok": true,
+      "summary": "delivery order identical; PENDING source=0 target=0",
+      "details": []
+    },
+    {
+      "id": "sequences",
+      "category": "integrity",
+      "critical": true,
+      "ok": true,
+      "summary": "outbox_events.seq: max=3497 next=3498",
+      "details": []
+    }
+  ],
+  "tables": [
+    {
+      "table": "access_passes",
+      "sourceRows": 14,
+      "targetRows": 14,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "allocation_history",
+      "sourceRows": 5,
+      "targetRows": 5,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "allocation_rounds",
+      "sourceRows": 1160,
+      "targetRows": 1160,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "audit_logs",
+      "sourceRows": 655,
+      "targetRows": 655,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "booking_preferences",
+      "sourceRows": 4,
+      "targetRows": 4,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "booking_requests",
+      "sourceRows": 10,
+      "targetRows": 10,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "bookings",
+      "sourceRows": 875,
+      "targetRows": 875,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "endpoint_devices",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "endpoint_events",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "entry_logs",
+      "sourceRows": 4,
+      "targetRows": 4,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "gpu_telemetry_samples",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "hardware_baselines",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "hardware_observations",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "incidents",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "lab_date_overrides",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "lab_slots",
+      "sourceRows": 18,
+      "targetRows": 18,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "lab_timetable",
+      "sourceRows": 5,
+      "targetRows": 5,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 1
+    },
+    {
+      "table": "labs",
+      "sourceRows": 1,
+      "targetRows": 1,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "notifications",
+      "sourceRows": 20,
+      "targetRows": 20,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "outbox_events",
+      "sourceRows": 3497,
+      "targetRows": 3497,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "policy_config",
+      "sourceRows": 1,
+      "targetRows": 1,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "semesters",
+      "sourceRows": 56,
+      "targetRows": 56,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "session_events",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "session_grants",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "student_fairness",
+      "sourceRows": 10994,
+      "targetRows": 10994,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "ticket_releases",
+      "sourceRows": 3,
+      "targetRows": 2,
+      "missingKeys": 1,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "users",
+      "sourceRows": 260,
+      "targetRows": 260,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "waitlist_entries",
+      "sourceRows": 9,
+      "targetRows": 9,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "workstation_agents",
+      "sourceRows": 0,
+      "targetRows": 0,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    },
+    {
+      "table": "workstations",
+      "sourceRows": 84,
+      "targetRows": 84,
+      "missingKeys": 0,
+      "extraKeys": 0,
+      "contentDiffs": 0
+    }
+  ]
+}

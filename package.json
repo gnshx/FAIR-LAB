@@ -22,7 +22,13 @@
     "db:backup": "bash backend/scripts/pg-backup.sh",
     "db:restore": "bash backend/scripts/pg-restore.sh",
     "test:schema-parity": "node tests/test-schema-parity.js",
-    "test:pg-runtime": "node tests/test-postgres-runtime.js"
+    "test:pg-runtime": "node tests/test-postgres-runtime.js",
+    "db:sqlite-backup": "node backend/scripts/sqlite-backup.js",
+    "db:migrate-data": "node backend/db/sqlite-to-postgres.js",
+    "db:validate-data": "node backend/db/validate-migration.js",
+    "cutover": "bash backend/scripts/cutover.sh",
+    "smoke:prod": "node backend/scripts/smoke-test.js",
+    "test:sqlite-to-pg": "node tests/test-sqlite-to-postgres.js"
   },
   "keywords": [
     "gpu",

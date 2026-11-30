@@ -1,0 +1,26 @@
+FairLab migration validation: FAIL  (3 critical failure(s))
+  source: /home/student/fairlab-cutover/final/fairlab-sqlite-2026-11-30T21-21-55-758Z.db
+  target: postgresql://postgres:***@127.0.0.1:5432/fairlab_prod
+
+  PASS  schema_migrations          4/4 migrations applied
+  PASS  provenance                 target was imported from this exact source file (dm-fc719e4d-0b9a-406a-82d2-b18a6b00633a)
+  PASS  table_set                  30/30 source tables present in target
+  FAIL  row_counts                 1 table(s) differ
+          - ticket_releases: source 3, target 2
+  FAIL  primary_keys               key coverage problems
+          - ticket_releases: 1 source key(s) missing in target, e.g. rel-conc-2026-12-28
+  PASS  content_users_credentials  values identical in users
+  PASS  content_fairness           values identical in student_fairness, allocation_history, semesters, allocation_rounds
+  PASS  content_bookings           values identical in bookings, booking_requests, booking_preferences, waitlist_entries
+  FAIL  content_schedules          1 value mismatch(es)
+          - lab_timetable[tt-fri-cs401].start_time: source="15:00" target="07:00"
+  PASS  content_access_audit       values identical in access_passes, entry_logs, session_grants, session_events, audit_logs, notifications
+  PASS  content_outbox             values identical in outbox_events
+  PASS  content_endpoints          values identical in workstation_agents, hardware_observations, hardware_baselines, endpoint_events, incidents
+  PASS  content_other              no mismatches in remaining tables
+  PASS  foreign_keys               41 foreign keys verified, 0 orphans
+  PASS  booking_overlaps           machine overlaps=0, student overlaps=0, timed bookings without enforcement window=0
+  PASS  outbox_order_state         delivery order identical; PENDING source=0 target=0
+  PASS  sequences                  outbox_events.seq: max=3497 next=3498
+
+  30 tables, 17675 source rows compared value-by-value.

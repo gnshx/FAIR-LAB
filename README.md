@@ -479,6 +479,7 @@ npm run dev:backend                                # API now reads/writes Postgr
 
 - **Migrations** (`backend/db/migrations/pg/NNNN_*.sql`) apply in order, each in its own locked transaction, and are recorded with a SHA-256 checksum in `schema_migrations`. The API **refuses to start** if a migration fails or an applied migration was edited.
 - **Backup / restore**: `npm run db:backup -- out.dump` and `DATABASE_URL=.../<new_db> npm run db:restore -- out.dump` (restores into a new database; set `PG_DOCKER_CONTAINER` to use the container's own `pg_dump`).
+- **Moving existing SQLite data**: never just point `DATABASE_URL` at PostgreSQL (the API's cutover guard refuses to start if unmigrated SQLite data exists). Follow [`docs/SQLITE_TO_POSTGRES_PRODUCTION_CUTOVER.md`](docs/SQLITE_TO_POSTGRES_PRODUCTION_CUTOVER.md): verified backup → maintenance mode → `npm run db:migrate-data` → independent `npm run db:validate-data` → operator-approved switch → `npm run smoke:prod`.
 - **Tests**: `npm run test:pg-runtime` (two replicas, concurrency, outbox, crash, DB restart, backup/restore — needs a disposable `DATABASE_URL` + `PG_DOCKER_CONTAINER`) and `npm run test:schema-parity`. Any existing suite runs on PostgreSQL by exporting `DATABASE_URL`; set `FAIRLAB_TEST_PORT` to avoid clashing with a running dev server.
 
 ### Verified Demo Accounts (`@iitbhilai.ac.in` · Two-Role Model) — demo mode only

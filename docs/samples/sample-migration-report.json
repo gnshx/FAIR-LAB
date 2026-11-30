@@ -1,0 +1,280 @@
+{
+  "tool": "fairlab-sqlite-to-postgres",
+  "version": 1,
+  "mode": "MIGRATE",
+  "startedAt": "2026-11-30T21:22:05.407Z",
+  "source": {
+    "path": "/home/student/fairlab-cutover/final/fairlab-sqlite-2026-11-30T21-22-04-904Z.db",
+    "before": {
+      "db": "3695a57163bafa487a1fe7ede070928fd967c52127e9abe21d60139742d5c653",
+      "wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "after": {
+      "db": "3695a57163bafa487a1fe7ede070928fd967c52127e9abe21d60139742d5c653",
+      "wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "unchanged": true
+  },
+  "target": {
+    "url": "postgresql://postgres:***@127.0.0.1:5432/fairlab_prod",
+    "migrationsApplied": [
+      "0001_base",
+      "0002_hardware_integrity",
+      "0003_runtime_parity",
+      "0004_data_migrations"
+    ]
+  },
+  "preflight": [
+    {
+      "check": "schema_mapping",
+      "ok": true,
+      "details": []
+    },
+    {
+      "check": "foreign_keys",
+      "ok": true,
+      "details": []
+    },
+    {
+      "check": "primary_keys",
+      "ok": true,
+      "details": []
+    },
+    {
+      "check": "booking_overlaps",
+      "ok": true,
+      "details": []
+    },
+    {
+      "check": "value_conversion",
+      "ok": true,
+      "details": []
+    }
+  ],
+  "tables": [
+    {
+      "table": "users",
+      "sourceRows": 260,
+      "importedRows": 260,
+      "ms": 7
+    },
+    {
+      "table": "labs",
+      "sourceRows": 1,
+      "importedRows": 1,
+      "ms": 1
+    },
+    {
+      "table": "lab_slots",
+      "sourceRows": 18,
+      "importedRows": 18,
+      "ms": 2
+    },
+    {
+      "table": "workstations",
+      "sourceRows": 84,
+      "importedRows": 84,
+      "ms": 5
+    },
+    {
+      "table": "booking_requests",
+      "sourceRows": 10,
+      "importedRows": 10,
+      "ms": 2
+    },
+    {
+      "table": "allocation_rounds",
+      "sourceRows": 1160,
+      "importedRows": 1160,
+      "ms": 35
+    },
+    {
+      "table": "semesters",
+      "sourceRows": 56,
+      "importedRows": 56,
+      "ms": 2
+    },
+    {
+      "table": "bookings",
+      "sourceRows": 875,
+      "importedRows": 875,
+      "ms": 79
+    },
+    {
+      "table": "access_passes",
+      "sourceRows": 14,
+      "importedRows": 14,
+      "ms": 2
+    },
+    {
+      "table": "allocation_history",
+      "sourceRows": 5,
+      "importedRows": 5,
+      "ms": 1
+    },
+    {
+      "table": "audit_logs",
+      "sourceRows": 655,
+      "importedRows": 655,
+      "ms": 19
+    },
+    {
+      "table": "booking_preferences",
+      "sourceRows": 4,
+      "importedRows": 4,
+      "ms": 1
+    },
+    {
+      "table": "endpoint_devices",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 0
+    },
+    {
+      "table": "workstation_agents",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 1
+    },
+    {
+      "table": "endpoint_events",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 0
+    },
+    {
+      "table": "entry_logs",
+      "sourceRows": 4,
+      "importedRows": 4,
+      "ms": 1
+    },
+    {
+      "table": "gpu_telemetry_samples",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 1
+    },
+    {
+      "table": "hardware_observations",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 0
+    },
+    {
+      "table": "hardware_baselines",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 0
+    },
+    {
+      "table": "incidents",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 0
+    },
+    {
+      "table": "lab_date_overrides",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 1
+    },
+    {
+      "table": "lab_timetable",
+      "sourceRows": 5,
+      "importedRows": 5,
+      "ms": 1
+    },
+    {
+      "table": "notifications",
+      "sourceRows": 20,
+      "importedRows": 20,
+      "ms": 1
+    },
+    {
+      "table": "outbox_events",
+      "sourceRows": 3497,
+      "importedRows": 3497,
+      "ms": 59
+    },
+    {
+      "table": "policy_config",
+      "sourceRows": 1,
+      "importedRows": 1,
+      "ms": 1
+    },
+    {
+      "table": "session_grants",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 1
+    },
+    {
+      "table": "session_events",
+      "sourceRows": 0,
+      "importedRows": 0,
+      "ms": 0
+    },
+    {
+      "table": "student_fairness",
+      "sourceRows": 10994,
+      "importedRows": 10994,
+      "ms": 363
+    },
+    {
+      "table": "ticket_releases",
+      "sourceRows": 3,
+      "importedRows": 3,
+      "ms": 2
+    },
+    {
+      "table": "waitlist_entries",
+      "sourceRows": 9,
+      "importedRows": 9,
+      "ms": 2
+    }
+  ],
+  "sequences": [
+    {
+      "table": "outbox_events",
+      "column": "seq",
+      "sequence": "public.outbox_events_seq_seq",
+      "maxImported": 3497,
+      "nextValue": 3498
+    }
+  ],
+  "status": "COMMITTED",
+  "importOrder": [
+    "users",
+    "labs",
+    "lab_slots",
+    "workstations",
+    "booking_requests",
+    "allocation_rounds",
+    "semesters",
+    "bookings",
+    "access_passes",
+    "allocation_history",
+    "audit_logs",
+    "booking_preferences",
+    "endpoint_devices",
+    "workstation_agents",
+    "endpoint_events",
+    "entry_logs",
+    "gpu_telemetry_samples",
+    "hardware_observations",
+    "hardware_baselines",
+    "incidents",
+    "lab_date_overrides",
+    "lab_timetable",
+    "notifications",
+    "outbox_events",
+    "policy_config",
+    "session_grants",
+    "session_events",
+    "student_fairness",
+    "ticket_releases",
+    "waitlist_entries"
+  ],
+  "migrationId": "dm-b970bc5a-d115-4fe6-a5c8-dec81a80c1dd",
+  "finishedAt": "2026-11-30T21:22:06.837Z"
+}
