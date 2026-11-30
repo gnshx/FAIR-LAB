@@ -17,7 +17,7 @@ const URL_ = process.env.DATABASE_URL;
 if (!/^postgres(ql)?:\/\//.test(URL_ || '')) { console.error('DATABASE_URL (disposable PostgreSQL DB) required'); process.exit(2); }
 
 // PostgreSQL-only objects that intentionally have no SQLite counterpart.
-const PG_ONLY_TABLES = new Set(['schema_migrations', 'security_events', 'endpoint_outbox_events']);
+const PG_ONLY_TABLES = new Set(['schema_migrations', 'data_migrations', 'security_events', 'endpoint_outbox_events']);
 const PG_ONLY_COLUMNS = new Set(['outbox_events.seq', 'bookings.booking_window', 'bookings.round_id', 'bookings.priority_snapshot']);
 
 function runNode(code, env) {
@@ -46,7 +46,7 @@ const pg = JSON.parse(runNode(`
     for (const r of rows) (out[r.t] = out[r.t] || {})[r.c] = r.n === 'NO';
     process.stdout.write(JSON.stringify(out)); process.exit(0);
   })().catch(e => { console.error(e); process.exit(1); });
-`, {}).split('\n').filter(l => l.startsWith('{')).pop());
+`, { FAIRLAB_DB_PATH: path.join(os.tmpdir(), `fairlab-parity-no-sqlite-${process.pid}.db`) }).split('\n').filter(l => l.startsWith('{')).pop());
 
 const problems = [];
 for (const [t, cols] of Object.entries(sqlite)) {
