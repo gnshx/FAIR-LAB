@@ -15,3 +15,7 @@ build/
 
 # Local presentation, viva prep & Overleaf build artifacts (never pushed)
 local_prep/
+
+# Python bytecode cache (endpoint agents)
+__pycache__/
+*.pyc
