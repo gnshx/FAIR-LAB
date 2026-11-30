@@ -29,7 +29,7 @@
 
 FairLab is actively deployed and running on the campus VM (**`10.1.75.40`**). It operates behind an **Nginx reverse proxy & load balancer**, dual backend replicas under **PM2**, cross-replica event synchronization via a **Transactional Outbox tailer**, and real-time **WebSockets**.
 
-The VM hostname is **`stu130_sys1`**. Its private container address (`172.17.0.2`) is for internal VM networking and may change; use `10.1.75.40` from the campus network. PostgreSQL is available on the VM for isolated evaluation, but the live FairLab API continues to use SQLite WAL until the PostgreSQL backend path is fully validated.
+The VM hostname is **`stu130_sys1`**. Its private container address (`172.17.0.2`) is for internal VM networking and may change; use `10.1.75.40` from the campus network. The deployed VM still runs SQLite WAL. The application itself now runs on PostgreSQL 16 end-to-end (validated by the full regression suite plus a two-replica runtime acceptance test on a clean database — see [`docs/POSTGRES_RUNTIME_MIGRATION_REPORT.md`](docs/POSTGRES_RUNTIME_MIGRATION_REPORT.md)); the VM cutover is the next deployment step.
 
 ### 1. Web Application & View Endpoints
 
@@ -189,7 +189,7 @@ Shared university compute laboratories suffer from four classic systems failures
 
 ## System Architecture
 
-FairLab is built as a **Modular Monolith** with real-time WebSocket synchronization. The current live VM and local application runtime use **SQLite WAL**. A PostgreSQL 16 schema and adapter exist as a separate evaluation target; PostgreSQL is not connected to or serving live application traffic yet. We will compare both databases in isolated test environments before choosing whether to migrate.
+FairLab is built as a **Modular Monolith** with real-time WebSocket synchronization. The application runs on either **PostgreSQL 16** (set `DATABASE_URL=postgres://...`) or **SQLite WAL** (default, zero-config). Both engines pass the same regression suite. On PostgreSQL, a synchronous driver (`backend/db/pgSync`) preserves the app's transaction semantics and a global transaction-scoped advisory lock serialises writers across replicas. The deployed VM has not yet been cut over from SQLite.
 
 ```mermaid
 flowchart TD
@@ -350,7 +350,7 @@ erDiagram
     ALLOCATION_ROUNDS ||--o{ BOOKINGS : commits
 ```
 
-- **Half-Open Interval Overlap Exclusion**: `[10:00, 11:30)` and `[11:30, 12:30)` seamlessly connect back-to-back, while `[11:00, 12:00)` is atomically rejected at the database layer via PostgreSQL 16 `btree_gist` exclusion constraints (`23P01` in [`backend/db/postgres-schema.sql`](backend/db/postgres-schema.sql)) and SQLite `BEFORE INSERT` triggers ([`backend/db/database.js`](backend/db/database.js)).
+- **Half-Open Interval Overlap Exclusion**: `[10:00, 11:30)` and `[11:30, 12:30)` seamlessly connect back-to-back, while `[11:00, 12:00)` is atomically rejected at the database layer via PostgreSQL 16 `btree_gist` exclusion constraints (`23P01`, enforced via the `booking_window` trigger in [`backend/db/migrations/pg/0003_runtime_parity.sql`](backend/db/migrations/pg/0003_runtime_parity.sql)) and SQLite `BEFORE INSERT` triggers ([`backend/db/database.js`](backend/db/database.js)).
 - **Maintenance Auto-Reallocation**: Taking a booked seat offline (`POST /api/admin/workstation/toggle-maintenance`) automatically moves active bookings to another free seat in the same physical block and logs the reallocation in `audit_logs`.
 - **Idempotency Keys**: Replaying the same `Idempotency-Key` under network retries or burst storms returns the exact original request without duplicates.
 
@@ -410,7 +410,9 @@ FAIR-LAB/
 │   ├── server.js                   # Express API (/api & /api/v1), WS hub, rate limiting, static SPA
 │   ├── db/
 │   │   ├── database.js             # SQLite WAL schema, migrations & half-open overlap triggers
-│   │   ├── postgres-schema.sql     # PostgreSQL 16 production schema + btree_gist constraints
+│   │   ├── migrations/pg/          # Ordered PostgreSQL migrations (0001 base, 0002 hardware, 0003 parity)
+│   │   ├── migrate.js              # Checksummed migration runner (runs at API startup)
+│   │   ├── pgSync/                 # Synchronous PostgreSQL driver (worker thread + Atomics)
 │   │   └── seed.js                 # 84 workstations (A 6x10 + B 4x6), Mon-Fri timetable, ticket drops
 │   ├── middleware/                 # auth.js (RBAC + rate limiter), validation.js (Zod v4)
 │   ├── routes/                     # auth, labs, bookings, fairness, access, admin
@@ -465,6 +467,19 @@ cd backend && node server.js
 | `JWT_SECRET`, `HMAC_SECRET` | *(required in prod)* | ≥16-char signing secrets; the server refuses to start in `NODE_ENV=production` if missing. |
 | `TRUST_PROXY` | *(off)* | Set to `1`/`loopback`/a hop count only when behind a known reverse proxy, so `X-Forwarded-For` is trusted for rate limiting. |
 | `FAIRLAB_MAX_ADVANCE_DAYS` | `120` | Maximum days ahead a student may book. |
+
+### Running on PostgreSQL 16
+
+```bash
+docker compose up -d postgres                      # or any PostgreSQL 16 with btree_gist
+export DATABASE_URL=postgresql://fairlab_admin:<pw>@127.0.0.1:5432/fairlab_db
+npm run db:migrate                                 # optional: the API also migrates at startup
+npm run dev:backend                                # API now reads/writes PostgreSQL only
+```
+
+- **Migrations** (`backend/db/migrations/pg/NNNN_*.sql`) apply in order, each in its own locked transaction, and are recorded with a SHA-256 checksum in `schema_migrations`. The API **refuses to start** if a migration fails or an applied migration was edited.
+- **Backup / restore**: `npm run db:backup -- out.dump` and `DATABASE_URL=.../<new_db> npm run db:restore -- out.dump` (restores into a new database; set `PG_DOCKER_CONTAINER` to use the container's own `pg_dump`).
+- **Tests**: `npm run test:pg-runtime` (two replicas, concurrency, outbox, crash, DB restart, backup/restore — needs a disposable `DATABASE_URL` + `PG_DOCKER_CONTAINER`) and `npm run test:schema-parity`. Any existing suite runs on PostgreSQL by exporting `DATABASE_URL`; set `FAIRLAB_TEST_PORT` to avoid clashing with a running dev server.
 
 ### Verified Demo Accounts (`@iitbhilai.ac.in` · Two-Role Model) — demo mode only
 | Role | Scoped Permissions | Institute Email | Password | Workspace |
@@ -540,7 +555,7 @@ curl -s http://10.1.75.40:4500/lb-status
 
 - **Active Production Core**: 84-seat logical floor map, custom `[start, end)` booking (`≤ 2h`), fairness-aware allocation, Mon–Fri academic timetable, Holiday/Extra-Day overrides, Admin ticket drops, `@iitbhilai.ac.in` login gate, and HMAC-SHA256 QR verification.
 - **Planned Future Work**:
-  - Compare SQLite WAL and PostgreSQL 16 using the same booking, concurrency, and recovery workloads; review correctness, latency, write contention, operational effort, and restore behavior before selecting a live database. PostgreSQL is an evaluation candidate, not the current live database.
+  - Compare SQLite WAL and PostgreSQL 16 using the same booking, concurrency, and recovery workloads; review correctness, latency, write contention, operational effort, and restore behavior before selecting a live database. The application now passes on both; the remaining step is the VM data migration and cutover.
   - Institute SSO via IIT Bhilai Google Workspace OAuth (`hd=iitbhilai.ac.in`) / campus LDAP.
   - Physical turnstile relay controller integration (`RELAY_CONTROLLER_URL`).
   - Optional lab-side hardware telemetry agents (`agents/`) once physical L-106 workstations are onboarded — until then, telemetry fields honestly display `—` and are never fabricated.
