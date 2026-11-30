@@ -428,6 +428,37 @@ function initializeSchema(database) {
       details TEXT NOT NULL DEFAULT '{}'
     );
 
+    -- Phase 6: per-GPU telemetry samples parsed from endpoint inventory (nvidia-smi).
+    CREATE TABLE IF NOT EXISTS gpu_telemetry_samples (
+      sample_id TEXT PRIMARY KEY,
+      workstation_id TEXT NOT NULL,
+      gpu_index INTEGER NOT NULL DEFAULT 0,
+      gpu_uuid TEXT,
+      name TEXT,
+      utilization_pct REAL,
+      memory_used_mb REAL,
+      memory_total_mb REAL,
+      temperature_c REAL,
+      source TEXT NOT NULL DEFAULT 'NVIDIA_SMI',
+      sampled_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Phase 6: stable inventory of connected devices (GPU/PCI/USB peripherals) per
+    -- workstation, keyed by a stable identity (uuid or vendor:product[:serial]) so a
+    -- removed GPU or swapped keyboard/mouse is detectable against the approved baseline.
+    CREATE TABLE IF NOT EXISTS endpoint_devices (
+      workstation_id TEXT NOT NULL,
+      device_key TEXT NOT NULL,
+      device_class TEXT NOT NULL,
+      description TEXT,
+      present INTEGER NOT NULL DEFAULT 1,
+      in_baseline INTEGER NOT NULL DEFAULT 0,
+      first_seen_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      PRIMARY KEY (workstation_id, device_key)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_workstations_lab ON workstations(lab_id, status);
     CREATE INDEX IF NOT EXISTS idx_workstations_block ON workstations(lab_id, block_code, row_num, seat_num);
     CREATE INDEX IF NOT EXISTS idx_workstations_label ON workstations(display_label);
@@ -446,6 +477,8 @@ function initializeSchema(database) {
     CREATE INDEX IF NOT EXISTS idx_tickets_date ON ticket_releases(lab_id, release_date, status);
     CREATE INDEX IF NOT EXISTS idx_endpoint_events_workstation ON endpoint_events(workstation_id, occurred_at);
     CREATE INDEX IF NOT EXISTS idx_incidents_workstation ON incidents(workstation_id, status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_gpu_samples_ws ON gpu_telemetry_samples(workstation_id, sampled_at);
+    CREATE INDEX IF NOT EXISTS idx_endpoint_devices_ws ON endpoint_devices(workstation_id, present);
   `);
 
   // Non-destructive column migrations for existing databases

@@ -4,6 +4,7 @@ const { z } = require('../middleware/validation');
 const { getDb } = require('../db/database');
 const { requireAdmin } = require('../middleware/auth');
 const { getTodayDateString } = require('../db/seed');
+const { ingestObservation, markBaselineDevices } = require('../services/hardwareIntegrityService');
 
 const router = express.Router();
 const capabilities = z.array(z.string().min(1).max(64)).max(32);
@@ -82,13 +83,29 @@ router.post('/:id/inventory', authenticateEndpoint, async (req, res, next) => {
     const observationId = `obs-${crypto.randomUUID()}`;
     await db.prepare("INSERT INTO hardware_observations (observation_id, workstation_id, observation_type, observed_data, observed_at, source) VALUES (?, ?, 'FULL_INVENTORY', ?, ?, 'ENDPOINT_AGENT')").run([observationId, id, JSON.stringify(parsed.data.observation), now]);
     const baseline = await db.prepare('SELECT o.observed_data FROM hardware_baselines b JOIN hardware_observations o ON o.observation_id=b.observation_id WHERE b.workstation_id=?').get([id]);
-    let incidentId = null;
-    if (baseline && hasChanged(parseJson(baseline.observed_data), parsed.data.observation)) {
+    const baselineObs = baseline ? parseJson(baseline.observed_data) : null;
+
+    // Record GPU telemetry + device inventory and compute targeted integrity signals
+    // (GPU removal/theft, peripheral swap) in place of a single generic diff alert.
+    const ingest = ingestObservation(db, id, parsed.data.observation, baselineObs, now);
+
+    let incidentId = ingest.created.incidentIds[0] || null;
+    // Fallback: a change not captured by a targeted signal (e.g. CPU/kernel) still files one generic incident.
+    if (baselineObs && !ingest.signals.length && hasChanged(baselineObs, parsed.data.observation)) {
       incidentId = `inc-${crypto.randomUUID()}`;
       await db.prepare("INSERT INTO incidents (incident_id, workstation_id, severity, title, status, description, baseline_observation, observed_observation, created_at) VALUES (?, ?, 'HIGH', 'Hardware inventory differs from approved baseline', 'OPEN', 'Automatic comparison alert; requires human investigation.', ?, ?, ?)")
-        .run([incidentId, id, JSON.stringify(parseJson(baseline.observed_data)), JSON.stringify(parsed.data.observation), now]);
+        .run([incidentId, id, JSON.stringify(baselineObs), JSON.stringify(parsed.data.observation), now]);
     }
-    res.status(201).json({ observationId, workstationId: id, observedAt: now, inventoryState: baseline ? (incidentId ? 'CHANGED' : 'EXPECTED') : 'UNKNOWN', incidentId });
+    const changed = Boolean(incidentId) || ingest.signals.length > 0;
+    res.status(201).json({
+      observationId, workstationId: id, observedAt: now,
+      inventoryState: baseline ? (changed ? 'CHANGED' : 'EXPECTED') : 'UNKNOWN',
+      incidentId,
+      gpuCount: ingest.facts.gpus.length,
+      signals: ingest.signals.map(s => ({ kind: s.kind, severity: s.severity, title: s.title })),
+      incidentIds: ingest.created.incidentIds,
+      eventIds: ingest.created.eventIds
+    });
   } catch (err) { next(err); }
 });
 
@@ -162,6 +179,79 @@ router.get('/', requireAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// Fleet-wide GPU analytics across all 84 workstations (latest sample per GPU).
+// Registered BEFORE '/:id' so the literal path is not captured as an id.
+router.get('/gpu-analytics', requireAdmin, async (req, res, next) => {
+  try {
+    const db = getDb();
+    const rows = await db.prepare(`
+      SELECT s.* FROM gpu_telemetry_samples s
+      JOIN (
+        SELECT workstation_id, gpu_index, MAX(sampled_at) AS max_at
+        FROM gpu_telemetry_samples GROUP BY workstation_id, gpu_index
+      ) latest ON latest.workstation_id = s.workstation_id
+              AND latest.gpu_index = s.gpu_index
+              AND latest.max_at = s.sampled_at
+      ORDER BY s.workstation_id, s.gpu_index
+    `).all([]);
+    const gpus = rows.map(r => ({
+      workstationId: r.workstation_id, gpuIndex: r.gpu_index, uuid: r.gpu_uuid, name: r.name,
+      utilizationPct: r.utilization_pct, memoryUsedMb: r.memory_used_mb, memoryTotalMb: r.memory_total_mb,
+      temperatureC: r.temperature_c, sampledAt: r.sampled_at
+    }));
+    const withUtil = gpus.filter(g => g.utilizationPct != null);
+    const withTemp = gpus.filter(g => g.temperatureC != null);
+    const avg = (arr, f) => arr.length ? Math.round((arr.reduce((a, g) => a + f(g), 0) / arr.length) * 10) / 10 : null;
+    res.json({
+      generatedAt: new Date().toISOString(),
+      gpuCount: gpus.length,
+      reportingWorkstations: new Set(gpus.map(g => g.workstationId)).size,
+      fleet: {
+        avgUtilizationPct: avg(withUtil, g => g.utilizationPct),
+        avgTemperatureC: avg(withTemp, g => g.temperatureC),
+        hottestC: withTemp.length ? Math.max(...withTemp.map(g => g.temperatureC)) : null,
+        totalMemoryUsedMb: Math.round(gpus.reduce((a, g) => a + (g.memoryUsedMb || 0), 0)),
+        totalMemoryMb: Math.round(gpus.reduce((a, g) => a + (g.memoryTotalMb || 0), 0))
+      },
+      gpus
+    });
+  } catch (err) { next(err); }
+});
+
+// Per-workstation GPU telemetry: latest sample per GPU + recent history.
+router.get('/:id/gpu', requireAdmin, async (req, res, next) => {
+  try {
+    const db = getDb(), id = req.params.id;
+    const samples = await db.prepare('SELECT * FROM gpu_telemetry_samples WHERE workstation_id=? ORDER BY sampled_at DESC LIMIT 200').all([id]);
+    const latestByIndex = new Map();
+    for (const s of samples) if (!latestByIndex.has(s.gpu_index)) latestByIndex.set(s.gpu_index, s);
+    res.json({
+      workstationId: id,
+      gpus: [...latestByIndex.values()].sort((a, b) => a.gpu_index - b.gpu_index).map(s => ({
+        gpuIndex: s.gpu_index, uuid: s.gpu_uuid, name: s.name, utilizationPct: s.utilization_pct,
+        memoryUsedMb: s.memory_used_mb, memoryTotalMb: s.memory_total_mb, temperatureC: s.temperature_c, sampledAt: s.sampled_at
+      })),
+      history: samples.slice(0, 100)
+    });
+  } catch (err) { next(err); }
+});
+
+// Connected-device inventory for a workstation (GPU/PCI/USB), incl. baseline-missing peripherals.
+router.get('/:id/devices', requireAdmin, async (req, res, next) => {
+  try {
+    const rows = await getDb().prepare('SELECT * FROM endpoint_devices WHERE workstation_id=? ORDER BY device_class, description').all([req.params.id]);
+    res.json({
+      workstationId: req.params.id,
+      devices: rows.map(r => ({
+        deviceKey: r.device_key, deviceClass: r.device_class, description: r.description,
+        present: Boolean(r.present), inBaseline: Boolean(r.in_baseline),
+        firstSeenAt: r.first_seen_at, lastSeenAt: r.last_seen_at,
+        status: r.in_baseline && !r.present ? 'MISSING' : (!r.in_baseline && r.present ? 'UNEXPECTED' : 'OK')
+      }))
+    });
+  } catch (err) { next(err); }
+});
+
 router.get('/:id', requireAdmin, async (req, res, next) => {
   try { const endpoint = await getDb().prepare('SELECT * FROM workstation_agents WHERE workstation_id=?').get([req.params.id]); if (!endpoint) return res.status(404).json({ error: 'Endpoint not found' }); endpoint.capabilities = parseJson(endpoint.capabilities); res.json(endpoint); } catch (err) { next(err); }
 });
@@ -174,7 +264,13 @@ router.post('/:id/inventory/approve', requireAdmin, async (req, res, next) => {
     if (!await db.prepare('SELECT observation_id FROM hardware_observations WHERE observation_id=? AND workstation_id=?').get([observationId, req.params.id])) return res.status(404).json({ error: 'Inventory observation not found' });
     const now = new Date().toISOString();
     await db.prepare('INSERT INTO hardware_baselines (workstation_id, observation_id, approved_by, approved_at) VALUES (?, ?, ?, ?) ON CONFLICT(workstation_id) DO UPDATE SET observation_id=excluded.observation_id, approved_by=excluded.approved_by, approved_at=excluded.approved_at').run([req.params.id, observationId, req.user.user_id, now]);
-    res.json({ workstationId: req.params.id, observationId, approvedAt: now });
+    // Snapshot the approved device set so later inventories can flag MISSING vs UNEXPECTED.
+    let baselineDeviceCount = 0;
+    try {
+      const obsRow = await db.prepare('SELECT observed_data FROM hardware_observations WHERE observation_id=?').get([observationId]);
+      if (obsRow) baselineDeviceCount = markBaselineDevices(db, req.params.id, parseJson(obsRow.observed_data), now);
+    } catch { /* non-fatal: baseline is still recorded */ }
+    res.json({ workstationId: req.params.id, observationId, approvedAt: now, baselineDeviceCount });
   } catch (err) { next(err); }
 });
 module.exports = router;

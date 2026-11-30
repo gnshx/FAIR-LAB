@@ -34,6 +34,7 @@ def inventory():
     """Collect observations only; absence or unreadable hardware is explicitly reported."""
     pci = command('lspci', '-nn')
     gpu_telemetry = command('nvidia-smi', '--query-gpu=index,name,uuid,utilization.gpu,memory.used,memory.total,temperature.gpu', '--format=csv,noheader,nounits')
+    usb = command('lsusb')
     return {
         'cpu_model': next((x.split(':', 1)[1].strip() for x in open('/proc/cpuinfo', encoding='utf-8') if x.startswith('model name')), 'unknown'),
         'memory_bytes': int(command('grep', 'MemTotal', '/proc/meminfo').split()[1]) * 1024 if command('grep', 'MemTotal', '/proc/meminfo') else None,
@@ -42,6 +43,9 @@ def inventory():
         # This is an observation, not a control channel. NVIDIA-specific fields
         # are absent when the host has no NVIDIA driver or GPU.
         'gpu_telemetry': gpu_telemetry.splitlines() if gpu_telemetry else [],
+        # Connected USB peripherals (keyboard/mouse/storage). Keyed server-side by
+        # vendor:product so a swapped keyboard or inserted USB stick is detectable.
+        'usb_devices': usb.splitlines() if usb else [],
         'network_interfaces': sorted(os.listdir('/sys/class/net')) if os.path.isdir('/sys/class/net') else [],
         'tpm_present': os.path.exists('/sys/class/tpm/tpm0'),
         'collection_errors': [] if pci else ['lspci unavailable; PCI/GPU inventory unknown']

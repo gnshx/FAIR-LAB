@@ -23,7 +23,7 @@ function request(method, pathname, body, headers = {}) {
 async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await request('GET', '/health')).status === 200) return; } catch {} await new Promise(r => setTimeout(r, 100)); } throw new Error('server did not start'); }
 
 (async () => {
-  const child = spawn(process.execPath, ['backend/server.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(port), FAIRLAB_DB_PATH: dbPath, ENDPOINT_TOKENS_JSON: JSON.stringify({ 'L106-PC-01': token }), JWT_SECRET: 'jwt-test-secret-that-is-at-least-16', HMAC_SECRET: 'hmac-test-secret-that-is-at-least-16', NODE_ENV: 'test' } });
+  const child = spawn(process.execPath, ['backend/server.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(port), FAIRLAB_DB_PATH: dbPath, ENDPOINT_TOKENS_JSON: JSON.stringify({ 'L106-PC-01': token, 'L106-PC-03': token }), JWT_SECRET: 'jwt-test-secret-that-is-at-least-16', HMAC_SECRET: 'hmac-test-secret-that-is-at-least-16', NODE_ENV: 'test' } });
   try {
     await waitForServer();
     const register = { workstationId: 'L106-PC-01', hostname: 'l106-pc-01', os: { distribution: 'ubuntu', version: '24.04', kernel: '6.8.0-test' }, agent: { version: '1.0.0', capabilities: ['hardware_inventory', 'usb_events'] } };
@@ -53,5 +53,60 @@ async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await
     assert.equal(managedEndpoint.events_24h_count, 1);
     assert.equal(typeof managedEndpoint.booked_minutes_today, 'number');
     console.log('PASS: Phase 3 endpoint pilot acceptance tests');
+
+    // ---------------------------------------------------------------------
+    // Phase 6: GPU analytics + USB device tracking + targeted theft/tamper signals
+    // ---------------------------------------------------------------------
+    const WS = 'L106-PC-03';
+    const et = { 'x-endpoint-token': token };
+    const adminH = { 'x-user-id': 'usr-admin-sharma' };
+    await request('POST', '/api/v2/endpoints/register', { workstationId: WS, hostname: 'l106-pc-03', os: { distribution: 'ubuntu', version: '24.04', kernel: '6.8.0-test' }, agent: { version: '1.0.0', capabilities: ['hardware_inventory'] } }, et);
+
+    const gpuUuid = 'GPU-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const baselineObs = {
+      cpu_model: 'Intel Core i9-14900K',
+      gpu_telemetry: [`0, NVIDIA RTX 4090, ${gpuUuid}, 15, 2048, 24564, 41`],
+      usb_devices: [
+        'Bus 001 Device 002: ID 046d:c52b Logitech, Inc. Unifying Receiver',
+        'Bus 001 Device 003: ID 413c:2113 Dell KB216 Wired Keyboard'
+      ]
+    };
+    r = await request('POST', `/api/v2/endpoints/${WS}/inventory`, { observation: baselineObs }, et);
+    assert.equal(r.status, 201); assert.equal(r.body.gpuCount, 1, 'baseline GPU telemetry parsed');
+    const baseObsId = r.body.observationId;
+    r = await request('POST', `/api/v2/endpoints/${WS}/inventory/approve`, { observationId: baseObsId }, adminH);
+    assert.equal(r.status, 200); assert.ok(r.body.baselineDeviceCount >= 3, 'baseline device set snapshotted (GPU + 2 USB)');
+
+    // Per-system GPU analytics reflect the latest sample.
+    r = await request('GET', `/api/v2/endpoints/${WS}/gpu`, null, adminH);
+    assert.equal(r.status, 200); assert.equal(r.body.gpus.length, 1);
+    assert.equal(r.body.gpus[0].uuid, gpuUuid); assert.equal(r.body.gpus[0].temperatureC, 41);
+
+    // Fleet analytics aggregate across reporting workstations.
+    r = await request('GET', '/api/v2/endpoints/gpu-analytics', null, adminH);
+    assert.equal(r.status, 200); assert.ok(r.body.gpuCount >= 1);
+    assert.ok(r.body.fleet.avgTemperatureC != null, 'fleet avg temperature computed');
+
+    // THEFT: GPU removed + mouse swapped. Expect a CRITICAL GPU incident and peripheral events.
+    const tamperObs = {
+      cpu_model: 'Intel Core i9-14900K',
+      gpu_telemetry: [],
+      usb_devices: [
+        'Bus 001 Device 004: ID 1a2b:3c4d Generic Different Mouse',
+        'Bus 001 Device 003: ID 413c:2113 Dell KB216 Wired Keyboard'
+      ]
+    };
+    r = await request('POST', `/api/v2/endpoints/${WS}/inventory`, { observation: tamperObs }, et);
+    assert.equal(r.status, 201);
+    assert.equal(r.body.inventoryState, 'CHANGED');
+    assert.ok(r.body.signals.some(s => s.severity === 'CRITICAL' && /GPU/i.test(s.title)), 'GPU removal raises a CRITICAL incident');
+    assert.ok(r.body.eventIds.length >= 1, 'peripheral change emits endpoint events');
+
+    // Device inventory marks the removed GPU + receiver MISSING and the new mouse UNEXPECTED.
+    r = await request('GET', `/api/v2/endpoints/${WS}/devices`, null, adminH);
+    assert.equal(r.status, 200);
+    assert.ok(r.body.devices.some(d => d.status === 'MISSING'), 'baseline device now MISSING');
+    assert.ok(r.body.devices.some(d => d.status === 'UNEXPECTED'), 'new peripheral flagged UNEXPECTED');
+    console.log('PASS: Phase 6 GPU analytics, USB tracking & theft/tamper integrity tests');
   } finally { child.kill('SIGTERM'); fs.rmSync(dbPath, { force: true }); fs.rmSync(`${dbPath}-wal`, { force: true }); fs.rmSync(`${dbPath}-shm`, { force: true }); }
 })().catch(err => { console.error(err); process.exit(1); });
