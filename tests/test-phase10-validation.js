@@ -671,9 +671,17 @@ async function V7_serverRestartAndOutboxRecovery(devProcRef) {
   await stopServer(devProcRef.proc);
 
   // Inject a PENDING outbox event directly into SQLite (simulating commit right before crash)
-  const Database = require(path.join(BACKEND_DIR, 'node_modules/better-sqlite3'));
+  // Engine-aware handle: the same better-sqlite3-style API on SQLite or PostgreSQL.
+  const openTestDb = () => {
+    if (/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '')) {
+      const { PgSyncDatabase } = require(path.join(BACKEND_DIR, 'db/pgSync'));
+      return new PgSyncDatabase({ connectionString: process.env.DATABASE_URL });
+    }
+    const Database = require(path.join(BACKEND_DIR, 'node_modules/better-sqlite3'));
+    return new Database(TEST_DB_PATH);
+  };
   const crashEventId = `evt-crash-recovery-${Date.now()}`;
-  const db = new Database(TEST_DB_PATH);
+  const db = openTestDb();
   db.prepare(`
     INSERT INTO outbox_events (event_id, event_type, aggregate_id, payload, status)
     VALUES (?, 'booking.confirmed', 'bkg-crash-sim', ?, 'PENDING')
@@ -687,7 +695,7 @@ async function V7_serverRestartAndOutboxRecovery(devProcRef) {
   await waitForHealth(DEV_BASE);
   await new Promise(r => setTimeout(r, 300));
 
-  const dbAfter = new Database(TEST_DB_PATH);
+  const dbAfter = openTestDb();
   const afterRow = dbAfter.prepare('SELECT status FROM outbox_events WHERE event_id = ?').get(crashEventId);
   assert(afterRow?.status === 'PUBLISHED', 'V7.2  Server restart startup-sweep recovered & marked outbox event PUBLISHED', `got ${afterRow?.status}`);
 
@@ -754,7 +762,7 @@ async function V7_serverRestartAndOutboxRecovery(devProcRef) {
   await waitForHealth(DEV_BASE);
   await new Promise(r => setTimeout(r, 300));
 
-  const dbAfterKill = new Database(TEST_DB_PATH);
+  const dbAfterKill = openTestDb();
   const redeliveredRow = dbAfterKill.prepare('SELECT status FROM outbox_events WHERE event_id = ?').get(redeliverId);
   dbAfterKill.close();
   assert(redeliveredRow?.status === 'PUBLISHED', 'V7.7  Post-SIGKILL restart recovered WAL & republished pending outbox event safely');

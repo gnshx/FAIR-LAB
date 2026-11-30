@@ -8,7 +8,7 @@ function httpRequest(method, path, body = null, headers = {}) {
     const req = http.request(
       {
         hostname: '127.0.0.1',
-        port: 5000,
+        port: Number(process.env.FAIRLAB_TEST_PORT) || 5000,
         path,
         method,
         headers: {

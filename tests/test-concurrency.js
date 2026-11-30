@@ -5,7 +5,7 @@ function request(method, path, body = null, headers = {}) {
     const data = body ? JSON.stringify(body) : null;
     const req = http.request({
       hostname: 'localhost',
-      port: 5000,
+      port: Number(process.env.FAIRLAB_TEST_PORT) || 5000,
       path,
       method,
       headers: {
@@ -73,12 +73,12 @@ async function runConcurrencyTest() {
   const activeSem = db.prepare("SELECT semester_id FROM semesters WHERE status = 'active' LIMIT 1").get();
   
   const insertUser = db.prepare(`
-    INSERT OR IGNORE INTO users (user_id, name, roll_no, email, role, department)
-    VALUES (?, ?, ?, ?, 'student', 'CSE Concurrent Cohort')
+    INSERT INTO users (user_id, name, roll_no, email, role, department)
+    VALUES (?, ?, ?, ?, 'student', 'CSE Concurrent Cohort') ON CONFLICT DO NOTHING
   `);
   const insertFair = db.prepare(`
-    INSERT OR REPLACE INTO student_fairness (fairness_id, user_id, semester_id, initial_score, current_score, booking_count, penalty_points)
-    VALUES (?, ?, ?, 100, ?, ?, 0)
+    INSERT INTO student_fairness (fairness_id, user_id, semester_id, initial_score, current_score, booking_count, penalty_points)
+    VALUES (?, ?, ?, 100, ?, ?, 0) ON CONFLICT (fairness_id) DO UPDATE SET user_id = excluded.user_id, semester_id = excluded.semester_id, initial_score = excluded.initial_score, current_score = excluded.current_score, booking_count = excluded.booking_count, penalty_points = excluded.penalty_points
   `);
 
   const studentIds = [];
@@ -106,8 +106,8 @@ async function runConcurrencyTest() {
 
   const testDate = '2026-12-28';
   db.prepare(`
-    INSERT OR REPLACE INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
-    VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'Test Concurrency Drop')
+    INSERT INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
+    VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'Test Concurrency Drop') ON CONFLICT (release_id) DO UPDATE SET lab_id = excluded.lab_id, release_date = excluded.release_date, start_time = excluded.start_time, end_time = excluded.end_time, total_tickets = excluded.total_tickets, status = excluded.status, title = excluded.title
   `).run(`rel-conc-${testDate}`, testDate);
   const requestPromises = studentIds.map((uid, idx) => {
     return request('POST', '/api/bookings/request', {

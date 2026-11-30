@@ -36,8 +36,8 @@ async function runOverlapAndConcurrencyTests() {
 
   // Temporarily ignore Mon–Fri academic classes during overlap unit test
   db.prepare(`
-    INSERT OR REPLACE INTO lab_date_overrides (override_id, lab_id, override_date, override_type, is_open, open_time, close_time, ignore_timetable, reason)
-    VALUES ('ovr-test-ovl', 'lab-l106', ?, 'EXTRA_DAY', 1, '09:00', '22:00', 1, 'Isolated overlap unit test')
+    INSERT INTO lab_date_overrides (override_id, lab_id, override_date, override_type, is_open, open_time, close_time, ignore_timetable, reason)
+    VALUES ('ovr-test-ovl', 'lab-l106', ?, 'EXTRA_DAY', 1, '09:00', '22:00', 1, 'Isolated overlap unit test') ON CONFLICT (override_date) DO UPDATE SET override_id = excluded.override_id, lab_id = excluded.lab_id, override_type = excluded.override_type, is_open = excluded.is_open, open_time = excluded.open_time, close_time = excluded.close_time, ignore_timetable = excluded.ignore_timetable, reason = excluded.reason
   `).run(todayIso);
 
   const activeSem = db.prepare("SELECT * FROM semesters WHERE status = 'active' LIMIT 1").get();

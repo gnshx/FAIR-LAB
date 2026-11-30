@@ -47,12 +47,12 @@ async function runCustomIntervalSuite() {
 
   try {
     db.prepare(`
-      INSERT OR REPLACE INTO lab_date_overrides (override_id, lab_id, override_date, override_type, is_open, open_time, close_time, ignore_timetable, reason)
-      VALUES (?, 'lab-l106', ?, 'EXTRA_DAY', 1, '09:00', '18:00', 1, 'Isolated custom-interval test day')
+      INSERT INTO lab_date_overrides (override_id, lab_id, override_date, override_type, is_open, open_time, close_time, ignore_timetable, reason)
+      VALUES (?, 'lab-l106', ?, 'EXTRA_DAY', 1, '09:00', '18:00', 1, 'Isolated custom-interval test day') ON CONFLICT (override_date) DO UPDATE SET override_id = excluded.override_id, lab_id = excluded.lab_id, override_type = excluded.override_type, is_open = excluded.is_open, open_time = excluded.open_time, close_time = excluded.close_time, ignore_timetable = excluded.ignore_timetable, reason = excluded.reason
     `).run(`ovr-${testDate}`, testDate);
     db.prepare(`
-      INSERT OR REPLACE INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
-      VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'V3 Test Drop')
+      INSERT INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
+      VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'V3 Test Drop') ON CONFLICT (release_id) DO UPDATE SET lab_id = excluded.lab_id, release_date = excluded.release_date, start_time = excluded.start_time, end_time = excluded.end_time, total_tickets = excluded.total_tickets, status = excluded.status, title = excluded.title
     `).run(`rel-v3-${testDate}`, testDate);
     // Seed test students
     const users = [

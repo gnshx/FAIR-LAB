@@ -5,7 +5,7 @@ function request(method, path, body = null, headers = {}) {
     const data = body ? JSON.stringify(body) : null;
     const req = http.request({
       hostname: 'localhost',
-      port: 5000,
+      port: Number(process.env.FAIRLAB_TEST_PORT) || 5000,
       path,
       method,
       headers: {
@@ -50,8 +50,8 @@ async function runQrSecurityTest() {
   // Setup student & booking for security test
   const secStudentId = 'usr-test-sec-student';
   db.prepare(`
-    INSERT OR REPLACE INTO users (user_id, name, roll_no, email, role, department)
-    VALUES (?, 'Security Test Student', 'BT23SEC007', 'sec.test@iitbhilai.ac.in', 'student', 'Cybersecurity & CS')
+    INSERT INTO users (user_id, name, roll_no, email, role, department)
+    VALUES (?, 'Security Test Student', 'BT23SEC007', 'sec.test@iitbhilai.ac.in', 'student', 'Cybersecurity & CS') ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, roll_no = excluded.roll_no, email = excluded.email, role = excluded.role, department = excluded.department
   `).run(secStudentId);
 
   // Clean up any prior test booking for secStudentId to satisfy unique constraints
@@ -119,7 +119,7 @@ async function runQrSecurityTest() {
   );
 
   // Artificially set expiry to past timestamp in DB
-  db.prepare("UPDATE access_passes SET expires_at = datetime('now', '-2 hours') WHERE pass_id = ?").run(expiredPass.passId);
+  db.prepare("UPDATE access_passes SET expires_at = ? WHERE pass_id = ?").run(new Date(Date.now() - 2 * 3600 * 1000).toISOString(), expiredPass.passId);
 
   const expiredRes = await request('POST', '/api/access/verify', { token: expiredPass.signedToken }, opHeaders);
   console.log(`   Verification result: authorized = ${expiredRes.data.authorized}, code = ${expiredRes.data.code}`);

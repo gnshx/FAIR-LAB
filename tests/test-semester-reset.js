@@ -5,7 +5,7 @@ function request(method, path, body = null, headers = {}) {
     const data = body ? JSON.stringify(body) : null;
     const req = http.request({
       hostname: 'localhost',
-      port: 5000,
+      port: Number(process.env.FAIRLAB_TEST_PORT) || 5000,
       path,
       method,
       headers: {
@@ -48,7 +48,7 @@ async function runSemesterResetTest() {
   // Setup: Pick or create student with score = 40 in the current active semester
   const activeSem = db.prepare("SELECT * FROM semesters WHERE status = 'active' LIMIT 1").get();
   const testStudentId = `usr-test-sem-reset-student-${Date.now()}`;
-  const testStudentRoll = `BT23CSE${Math.floor(Math.random() * 899 + 100)}`;
+  const testStudentRoll = `BT23SR${Date.now().toString(36).toUpperCase()}`; // unique per run; a 900-value random roll collided with leftover test users
 
   db.prepare('DELETE FROM users WHERE user_id = ?').run(testStudentId);
   db.prepare(`
@@ -58,16 +58,16 @@ async function runSemesterResetTest() {
 
   // Set score to 40 in Semester 1 (6 completed bookings)
   db.prepare(`
-    INSERT OR REPLACE INTO student_fairness (fairness_id, user_id, semester_id, initial_score, current_score, booking_count, penalty_points)
-    VALUES (?, ?, ?, 100, 40, 6, 0)
+    INSERT INTO student_fairness (fairness_id, user_id, semester_id, initial_score, current_score, booking_count, penalty_points)
+    VALUES (?, ?, ?, 100, 40, 6, 0) ON CONFLICT (fairness_id) DO UPDATE SET user_id = excluded.user_id, semester_id = excluded.semester_id, initial_score = excluded.initial_score, current_score = excluded.current_score, booking_count = excluded.booking_count, penalty_points = excluded.penalty_points
   `).run(`fair-${testStudentId}-${activeSem.semester_id}`, testStudentId, activeSem.semester_id);
 
   // Add 6 historical bookings to ensure booking history exists
   for (let i = 1; i <= 6; i++) {
     const bId = `L106-SEM1-BOOKING-${i}-${Date.now()}-${Math.floor(Math.random()*1000)}`;
     db.prepare(`
-      INSERT OR IGNORE INTO bookings (booking_id, user_id, machine_id, slot_id, semester_id, status)
-      VALUES (?, ?, 'L106-PC-01', 'slot-1', ?, 'COMPLETED')
+      INSERT INTO bookings (booking_id, user_id, machine_id, slot_id, semester_id, status)
+      VALUES (?, ?, 'L106-PC-01', 'slot-1', ?, 'COMPLETED') ON CONFLICT DO NOTHING
     `).run(bId, testStudentId, activeSem.semester_id);
   }
 
@@ -138,8 +138,8 @@ async function runSemesterResetTest() {
     VALUES (?, 'lab-l106', 'Term 2 Demonstration Slot', '20:00', '21:30', 24, 98, 1)
   `).run(freshSlotId);
   db.prepare(`
-    INSERT OR REPLACE INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
-    VALUES ('rel-sem-2026-12-28', 'lab-l106', '2026-12-28', '00:00', '23:59', 100, 'RELEASED', 'Test Sem Drop')
+    INSERT INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
+    VALUES ('rel-sem-2026-12-28', 'lab-l106', '2026-12-28', '00:00', '23:59', 100, 'RELEASED', 'Test Sem Drop') ON CONFLICT (release_id) DO UPDATE SET lab_id = excluded.lab_id, release_date = excluded.release_date, start_time = excluded.start_time, end_time = excluded.end_time, total_tickets = excluded.total_tickets, status = excluded.status, title = excluded.title
   `).run();
 
   const reqRes = await request('POST', '/api/bookings/request', {

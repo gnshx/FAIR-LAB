@@ -13,7 +13,9 @@ console.log('================================================================');
 console.log('🏛️  FAIRLAB (FAIRGPU) — IIT BHILAI L-106 MASTER TEST RUNNER');
 console.log('================================================================');
 
-function checkHealth(port = 5000, timeout = 800) {
+const TEST_PORT = Number(process.env.FAIRLAB_TEST_PORT) || 5000;
+
+function checkHealth(port = TEST_PORT, timeout = 800) {
   return new Promise((resolve) => {
     const req = http.get(`http://localhost:${port}/health`, { timeout }, (res) => {
       resolve(res.statusCode === 200);
@@ -25,13 +27,13 @@ function checkHealth(port = 5000, timeout = 800) {
 
 async function main() {
   let spawnedServer = null;
-  const isHealthy = await checkHealth(5000);
+  const isHealthy = await checkHealth(TEST_PORT);
   if (isHealthy) {
-    console.log('📡 Connected to live FairLab server on port 5000.\n');
+    console.log(`📡 Connected to live FairLab server on port ${TEST_PORT}.\n`);
   } else {
-    console.log('🚀 Spawning FairLab backend on port 5000 for test harness...');
+    console.log(`🚀 Spawning FairLab backend on port ${TEST_PORT} for test harness...`);
     spawnedServer = spawn(process.execPath, [path.resolve(__dirname, '../backend/server.js')], {
-      env: { ...process.env, PORT: '5000', NODE_ENV: 'development' },
+      env: { ...process.env, PORT: String(TEST_PORT), NODE_ENV: 'development' },
       stdio: 'ignore'
     });
 
@@ -39,13 +41,13 @@ async function main() {
     let ready = false;
     while (Date.now() < deadline) {
       await new Promise(r => setTimeout(r, 200));
-      if (await checkHealth(5000)) {
+      if (await checkHealth(TEST_PORT)) {
         ready = true;
         break;
       }
     }
     if (ready) {
-      console.log('✅ FairLab test server ready on port 5000.\n');
+      console.log(`✅ FairLab test server ready on port ${TEST_PORT}.\n`);
     }
   }
 

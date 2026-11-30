@@ -5,7 +5,7 @@ function request(method, path, body = null, headers = {}) {
     const data = body ? JSON.stringify(body) : null;
     const req = http.request({
       hostname: 'localhost',
-      port: 5000,
+      port: Number(process.env.FAIRLAB_TEST_PORT) || 5000,
       path,
       method,
       headers: {

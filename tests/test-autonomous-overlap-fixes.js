@@ -45,13 +45,13 @@ async function testAutonomousAndOverlap() {
 
   for (const s of students) {
     db.prepare(`
-      INSERT OR REPLACE INTO users (user_id, name, roll_no, email, role, department)
-      VALUES (?, ?, ?, ?, 'student', 'Computer Science')
+      INSERT INTO users (user_id, name, roll_no, email, role, department)
+      VALUES (?, ?, ?, ?, 'student', 'Computer Science') ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, roll_no = excluded.roll_no, email = excluded.email, role = excluded.role, department = excluded.department
     `).run(s.id, s.name, s.roll, `${s.id}@iitbhilai.ac.in`);
 
     db.prepare(`
-      INSERT OR REPLACE INTO student_fairness (fairness_id, user_id, semester_id, initial_score, current_score, booking_count, total_hours_used, high_demand_count, high_demand_hours, cumulative_wait_seconds, penalty_points)
-      VALUES (?, ?, ?, 100, ?, 0, 0, 0, 0, 0, 0)
+      INSERT INTO student_fairness (fairness_id, user_id, semester_id, initial_score, current_score, booking_count, total_hours_used, high_demand_count, high_demand_hours, cumulative_wait_seconds, penalty_points)
+      VALUES (?, ?, ?, 100, ?, 0, 0, 0, 0, 0, 0) ON CONFLICT (fairness_id) DO UPDATE SET user_id = excluded.user_id, semester_id = excluded.semester_id, initial_score = excluded.initial_score, current_score = excluded.current_score, booking_count = excluded.booking_count, total_hours_used = excluded.total_hours_used, high_demand_count = excluded.high_demand_count, high_demand_hours = excluded.high_demand_hours, cumulative_wait_seconds = excluded.cumulative_wait_seconds, penalty_points = excluded.penalty_points
     `).run(`fair-${s.id}`, s.id, activeSem.semester_id, s.score);
   }
 

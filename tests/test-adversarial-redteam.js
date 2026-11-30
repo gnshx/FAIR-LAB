@@ -8,7 +8,7 @@ function httpRequest(method, path, body = null, headers = {}, rawBody = null) {
     const data = rawBody !== null ? rawBody : (body !== null ? JSON.stringify(body) : null);
     const req = http.request({
       hostname: 'localhost',
-      port: 5000,
+      port: Number(process.env.FAIRLAB_TEST_PORT) || 5000,
       path,
       method,
       headers: {
@@ -66,12 +66,12 @@ async function runRedTeamSuite() {
     // Isolate testDate & testDate2 from Mon–Fri academic classes during red-team tests
     for (const d of [testDate, testDate2]) {
       db.prepare(`
-        INSERT OR REPLACE INTO lab_date_overrides (override_id, lab_id, override_date, override_type, is_open, open_time, close_time, ignore_timetable, reason)
-        VALUES (?, 'lab-l106', ?, 'EXTRA_DAY', 1, '09:00', '18:00', 1, 'Isolated red-team test day')
+        INSERT INTO lab_date_overrides (override_id, lab_id, override_date, override_type, is_open, open_time, close_time, ignore_timetable, reason)
+        VALUES (?, 'lab-l106', ?, 'EXTRA_DAY', 1, '09:00', '18:00', 1, 'Isolated red-team test day') ON CONFLICT (override_date) DO UPDATE SET override_id = excluded.override_id, lab_id = excluded.lab_id, override_type = excluded.override_type, is_open = excluded.is_open, open_time = excluded.open_time, close_time = excluded.close_time, ignore_timetable = excluded.ignore_timetable, reason = excluded.reason
       `).run(`ovr-${d}`, d);
       db.prepare(`
-        INSERT OR REPLACE INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
-        VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'Isolated red-team ticket drop')
+        INSERT INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
+        VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'Isolated red-team ticket drop') ON CONFLICT (release_id) DO UPDATE SET lab_id = excluded.lab_id, release_date = excluded.release_date, start_time = excluded.start_time, end_time = excluded.end_time, total_tickets = excluded.total_tickets, status = excluded.status, title = excluded.title
       `).run(`rel-${d}`, d);
     }
     // Seed dedicated red-team student accounts (attacker, victim, flooder, plus 30 racers)

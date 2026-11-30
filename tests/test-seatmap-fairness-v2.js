@@ -53,8 +53,8 @@ async function runSuite() {
   invalidateAvailabilityCache();
 
   db.prepare(`
-    INSERT OR REPLACE INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
-    VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'V2 Test Drop')
+    INSERT INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, total_tickets, status, title)
+    VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'V2 Test Drop') ON CONFLICT (release_id) DO UPDATE SET lab_id = excluded.lab_id, release_date = excluded.release_date, start_time = excluded.start_time, end_time = excluded.end_time, total_tickets = excluded.total_tickets, status = excluded.status, title = excluded.title
   `).run(`rel-v2-${testDate}`, testDate);
 
   try {
