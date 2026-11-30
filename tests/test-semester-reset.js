@@ -50,8 +50,9 @@ async function runSemesterResetTest() {
   const testStudentId = `usr-test-sem-reset-student-${Date.now()}`;
   const testStudentRoll = `BT23CSE${Math.floor(Math.random() * 899 + 100)}`;
 
+  db.prepare('DELETE FROM users WHERE user_id = ?').run(testStudentId);
   db.prepare(`
-    INSERT OR REPLACE INTO users (user_id, name, roll_no, email, role, department)
+    INSERT INTO users (user_id, name, roll_no, email, role, department)
     VALUES (?, 'Rohan Gupta', ?, ?, 'student', 'B.Tech CSE')
   `).run(testStudentId, testStudentRoll, `${testStudentId}@iitbhilai.ac.in`);
 
@@ -83,17 +84,10 @@ async function runSemesterResetTest() {
 
   // Phase 2: Execute Semester Reset via Admin API
   console.log('\n[Phase 2] Admin triggers Semester Reset via POST /api/admin/semester/reset...');
-  const { signAuthToken } = require('../backend/middleware/auth');
-  const adminToken = signAuthToken({
-    user_id: 'usr-admin-sharma',
-    email: 'aksharma@iitbhilai.ac.in',
-    role: 'admin',
-    permissions: ['ADMIN_ALL']
-  });
   const newSemName = `Autumn 2026 Semester · Active Cycle`;
   const resetRes = await request('POST', '/api/admin/semester/reset', {
     semesterName: newSemName
-  }, { 'Authorization': `Bearer ${adminToken}` });
+  }, { 'x-user-id': 'usr-admin-sharma' });
 
   if (resetRes.status !== 200 || !resetRes.data.success) {
     throw new Error('Semester reset endpoint failed: ' + JSON.stringify(resetRes.data));
@@ -121,13 +115,7 @@ async function runSemesterResetTest() {
 
   // B. Check Semester 2 state for the student
   console.log('[Assertion 2] Verifying Student profile in new Semester 2...');
-  const studentToken = signAuthToken({
-    user_id: testStudentId,
-    email: `${testStudentId}@iitbhilai.ac.in`,
-    role: 'student',
-    permissions: []
-  });
-  const studentProfile = await request('GET', '/api/auth/me', null, { 'Authorization': `Bearer ${studentToken}` });
+  const studentProfile = await request('GET', '/api/auth/me', null, { 'x-user-id': testStudentId });
   const sem2Fairness = studentProfile.data.fairness;
 
   console.log(`   Active Semester in Profile: "${studentProfile.data.activeSemester.name}"`);
@@ -159,7 +147,7 @@ async function runSemesterResetTest() {
     bookingDate: '2026-12-28',
     computePurpose: 'New Term Research Workload',
     researchField: 'AI / Machine Learning'
-  }, { 'Authorization': `Bearer ${studentToken}` });
+  }, { 'x-user-id': testStudentId });
 
   if (reqRes.status !== 201 || reqRes.data.priorityScore !== 100) {
     throw new Error(`Expected queued request to succeed with 100 priority points, but got status ${reqRes.status}: ${JSON.stringify(reqRes.data)}`);

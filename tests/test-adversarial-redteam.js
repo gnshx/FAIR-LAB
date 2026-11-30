@@ -1,23 +1,10 @@
 const http = require('http');
 const assert = require('assert');
 const { getDb } = require('../backend/db/database');
-const { signAuthToken } = require('../backend/middleware/auth');
 
 function httpRequest(method, path, body = null, headers = {}, rawBody = null) {
   return new Promise((resolve, reject) => {
     const finalHeaders = { ...headers };
-    if (finalHeaders['x-user-id'] && !finalHeaders['Authorization'] && !finalHeaders['authorization']) {
-      try {
-        const db = getDb();
-        const uid = finalHeaders['x-user-id'];
-        const user = db.prepare('SELECT user_id, name, roll_no, email, role, permissions FROM users WHERE user_id = ?').get(uid);
-        if (user) {
-          finalHeaders['Authorization'] = `Bearer ${signAuthToken(user)}`;
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
     const data = rawBody !== null ? rawBody : (body !== null ? JSON.stringify(body) : null);
     const req = http.request({
       hostname: 'localhost',
@@ -351,8 +338,8 @@ async function runRedTeamSuite() {
       { label: '4 preferences (>3 max)', body: { bookingDate: testDate, startTime: '16:00', endTime: '17:00', preferredWorkstations: ['A-R1-PC01', 'A-R1-PC02', 'A-R1-PC03', 'A-R1-PC05'], computePurpose: 'Too many prefs' } },
       { label: 'Offline maintenance seat A-R1-PC04', body: { bookingDate: testDate, startTime: '16:00', endTime: '17:00', preferredWorkstations: ['A-R1-PC04'], computePurpose: 'Offline seat' } }
     ];
-    for (const tc of invalidInputs) {
-      const r = await httpRequest('POST', '/api/v1/booking-requests', tc.body, { 'x-user-id': 'usr-rt-victim' });
+    for (const [index, tc] of invalidInputs.entries()) {
+      const r = await httpRequest('POST', '/api/v1/booking-requests', tc.body, { 'x-user-id': racerIds[index] });
       assert.strictEqual(r.status, 400, `${tc.label} must be rejected with 400, got ${r.status}`);
     }
     console.log('[Attack 11] PASS: All 7 edge-case invalid bookings (bad/past date, after-hours, <30m, 3h>2h daily cap, >3 prefs, offline seat) rejected (400).');

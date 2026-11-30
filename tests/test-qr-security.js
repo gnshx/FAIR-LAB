@@ -84,14 +84,7 @@ async function runQrSecurityTest() {
 
   console.log(`[Setup] Created genuine valid pass: ${validPass.signedToken}`);
 
-  const { signAuthToken } = require('../backend/middleware/auth');
-  const opToken = signAuthToken({
-    user_id: 'usr-watchman-ram',
-    email: 'accessdesk.l106@iitbhilai.ac.in',
-    role: 'admin',
-    permissions: ['ACCESS_OPERATOR']
-  });
-  const opHeaders = { 'Authorization': `Bearer ${opToken}` };
+  const opHeaders = { 'x-user-id': 'usr-watchman-ram' };
 
   // -------------------------------------------------------------
   // Test 1: Forged / Tampered HMAC Token
@@ -188,13 +181,7 @@ async function runQrSecurityTest() {
   // Test 5: Unauthorized Account Attempting Gate Latch (RBAC)
   // -------------------------------------------------------------
   console.log('\n[Vector 5] Testing RBAC: Unauthorized Student Account Calling Check-In...');
-  const secStudentToken = signAuthToken({
-    user_id: secStudentId,
-    email: `${secStudentId}@iitbhilai.ac.in`,
-    role: 'student',
-    permissions: []
-  });
-  const secStudentHeaders = { 'Authorization': `Bearer ${secStudentToken}` };
+  const secStudentHeaders = { 'x-user-id': secStudentId };
 
   const unauthorizedCheckIn = await request('POST', '/api/access/check-in', {
     passId: validPass.passId

@@ -83,8 +83,6 @@ async function runConcurrencyTest() {
 
   const studentIds = [];
   const expectedScores = [];
-  const { signAuthToken } = require('../backend/middleware/auth');
-
   const setupTx = db.transaction(() => {
     for (let i = 1; i <= 100; i++) {
       const uid = `usr-test-conc-${i}`;
@@ -112,18 +110,12 @@ async function runConcurrencyTest() {
     VALUES (?, 'lab-l106', ?, '00:00', '23:59', 100, 'RELEASED', 'Test Concurrency Drop')
   `).run(`rel-conc-${testDate}`, testDate);
   const requestPromises = studentIds.map((uid, idx) => {
-    const studentToken = signAuthToken({
-      user_id: uid,
-      email: `conc.${idx + 1}@iitbhilai.ac.in`,
-      role: 'student',
-      permissions: []
-    });
     return request('POST', '/api/bookings/request', {
       slotId: testSlotId,
       bookingDate: testDate,
       computePurpose: `Distributed Parallel Benchmarking - Process ${idx + 1}`,
       researchField: 'AI / Machine Learning'
-    }, { 'Authorization': `Bearer ${studentToken}` });
+    }, { 'x-user-id': uid });
   });
 
   const responses = await Promise.all(requestPromises);
@@ -131,6 +123,16 @@ async function runConcurrencyTest() {
   console.log(`[Phase 1] Completed 100 requests in ${elapsed}ms. All responded.`);
 
   const successfulQueued = responses.filter(r => r.status === 201);
+  const statusCounts = responses.reduce((acc, r) => {
+    acc[r.status] = (acc[r.status] || 0) + 1;
+    return acc;
+  }, {});
+  console.log(`[Diagnosis] Response status counts: ${JSON.stringify(statusCounts)}`);
+  const nonSuccess = responses.filter(r => r.status !== 201);
+  if (nonSuccess.length > 0) {
+    const samples = nonSuccess.slice(0, 5).map(r => JSON.stringify(r.data || r.raw));
+    console.log(`[Diagnosis] First rejection bodies: ${samples.join(' | ')}`);
+  }
   console.log(`[Assertion 1] Successfully queued requests: ${successfulQueued.length} / 100`);
   if (successfulQueued.length !== 100) {
     throw new Error(`Expected all 100 requests to be accepted into queue, got ${successfulQueued.length}`);
@@ -138,13 +140,7 @@ async function runConcurrencyTest() {
 
   // Phase 2: Run Batch Allocation with limit 5 (Admin auth required in production)
   console.log('[Phase 2] Triggering Fairness Allocation Round (Capped at 5 available nodes)...');
-  const adminToken = signAuthToken({
-    user_id: 'usr-admin-sharma',
-    email: 'aksharma@iitbhilai.ac.in',
-    role: 'admin',
-    permissions: ['ADMIN_ALL']
-  });
-  const allocRes = await request('POST', `/api/bookings/queue/${testSlotId}/allocate`, { bookingDate: testDate }, { 'Authorization': `Bearer ${adminToken}` });
+  const allocRes = await request('POST', `/api/bookings/queue/${testSlotId}/allocate`, { bookingDate: testDate }, { 'x-user-id': 'usr-admin-sharma' });
   
   console.log(`[Phase 2] Allocation result: Allocated = ${allocRes.data.allocatedCount}, Waitlisted = ${allocRes.data.waitlistedCount}`);
 
@@ -155,6 +151,14 @@ async function runConcurrencyTest() {
     throw new Error(`Expected exactly 5 allocations, got ${allocRes.data.allocatedCount}`);
   }
   console.log('   ✓ PASS: Exactly 5 allocations confirmed.');
+
+  const postAllocationStatuses = db.prepare(`
+    SELECT status, COUNT(*) AS count
+    FROM booking_requests
+    WHERE slot_id = ?
+    GROUP BY status
+  `).all(testSlotId);
+  console.log(`[Diagnosis] Post-allocation request states: ${JSON.stringify(postAllocationStatuses)}`);
 
   // B. Remaining 95 requests waitlisted
   console.log(`[Assertion 3] Checking waitlisted count is exactly 95...`);
