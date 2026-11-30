@@ -21,6 +21,7 @@ function getDb() {
       });
       // Explicit startup contract: schema must be fully migrated or we refuse to run.
       runMigrations(candidate, { log: msg => console.log(msg) });
+      assertNoUnmigratedSqliteData(candidate);
       pgDb = candidate;
     }
     return pgDb;
@@ -35,6 +36,32 @@ function getDb() {
     initializeSchema(db);
   }
   return db;
+}
+
+/**
+ * Cutover guard. Pointing an existing SQLite deployment at PostgreSQL by just
+ * setting DATABASE_URL would make the API migrate/seed an EMPTY database and
+ * serve it while the real data stays in SQLite. Refuse to start unless the data
+ * was imported with backend/db/sqlite-to-postgres.js (recorded in
+ * data_migrations) or no populated SQLite database exists at FAIRLAB_DB_PATH.
+ */
+function assertNoUnmigratedSqliteData(pg) {
+  if (process.env.FAIRLAB_ALLOW_UNMIGRATED_SQLITE === '1') return;
+  const imported = pg.prepare('SELECT count(*) AS n FROM data_migrations').get();
+  if (imported && Number(imported.n) > 0) return;
+  const fs = require('fs');
+  if (!fs.existsSync(config.DB_PATH)) return;
+  let users = 0;
+  try {
+    const sqlite = new Database(config.DB_PATH, { readonly: true, fileMustExist: true });
+    try { users = sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='users'").get().n
+      ? sqlite.prepare('SELECT count(*) AS n FROM users').get().n : 0; } finally { sqlite.close(); }
+  } catch { return; }
+  if (users > 0) {
+    throw new Error(`[CutoverGuard] Refusing to start on PostgreSQL: ${config.DB_PATH} still holds ${users} users and no ` +
+      'SQLite->PostgreSQL import is recorded in this database. Follow docs/SQLITE_TO_POSTGRES_PRODUCTION_CUTOVER.md ' +
+      '(or set FAIRLAB_ALLOW_UNMIGRATED_SQLITE=1 for a deliberately fresh database).');
+  }
 }
 
 function addColumnIfMissing(database, table, column, definition) {
