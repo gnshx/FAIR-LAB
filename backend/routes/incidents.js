@@ -6,14 +6,14 @@ const { requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.get('/incidents', requireAdmin, async (req, res, next) => {
+router.get('/', requireAdmin, async (req, res, next) => {
   try {
     const rows = await getDb().prepare('SELECT * FROM incidents ORDER BY created_at DESC LIMIT 200').all([]);
     res.json(rows.map(row => ({ ...row, baseline_observation: typeof row.baseline_observation === 'string' ? safeJson(row.baseline_observation) : row.baseline_observation, observed_observation: typeof row.observed_observation === 'string' ? safeJson(row.observed_observation) : row.observed_observation })));
   } catch (err) { next(err); }
 });
 
-router.get('/incidents/:id', requireAdmin, async (req, res, next) => {
+router.get('/:id', requireAdmin, async (req, res, next) => {
   try {
     const incident = await getDb().prepare('SELECT * FROM incidents WHERE incident_id=?').get([req.params.id]);
     if (!incident) return res.status(404).json({ error: 'Incident not found' });
@@ -21,7 +21,7 @@ router.get('/incidents/:id', requireAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/incidents/:id/analyze', requireAdmin, async (req, res, next) => {
+router.post('/:id/analyze', requireAdmin, async (req, res, next) => {
   try {
     const incident = await getDb().prepare('SELECT * FROM incidents WHERE incident_id=?').get([req.params.id]);
     if (!incident) return res.status(404).json({ error: 'Incident not found' });
@@ -45,13 +45,13 @@ router.post('/incidents/:id/analyze', requireAdmin, async (req, res, next) => {
     if (!response.ok) throw new Error(`Ollama returned HTTP ${response.status}`);
     const generated = await response.json();
     let output; try { output = JSON.parse(generated.response); } catch { throw new Error('Ollama returned invalid JSON'); }
-    if (!Array.isArray(output.evidence) || !Array.isArray(output.recommended_checks)) throw new Error('Ollama response failed the required evidence schema');
+    if (!Array.isArray(output.evidence) || !Array.isArray(output.recommended_checks)) throw new Error('Ollama response failed to meet the required evidence schema');
 
     res.json({ incidentId: incident.incident_id, summary: String(output.summary || ''), confidence: output.confidence === 'high' || output.confidence === 'low' ? output.confidence : 'medium', evidence: output.evidence.slice(0, 20).map(String), recommendedChecks: output.recommended_checks.slice(0, 20).map(String), requiresHumanApproval: true, aiEnabled: true, model: process.env.OLLAMA_MODEL || 'llama3.2:1b' });
   } catch (err) { next(err); }
 });
 
-router.post('/incidents/:id/resolve', requireAdmin, async (req, res, next) => {
+router.post('/:id/resolve', requireAdmin, async (req, res, next) => {
   try {
     const schema = z.object({ disposition: z.string().min(3).max(2000), status: z.enum(['RESOLVED', 'DISMISSED', 'ESCALATED']).default('RESOLVED') });
     const parsed = schema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: 'Invalid resolution', details: parsed.error.issues });
