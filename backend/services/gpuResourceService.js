@@ -116,7 +116,7 @@ function toggleWorkstationMaintenance(machineId, isMaintenance, actorId = 'usr-a
           );
         } else {
           // Lab 100% full: cancel booking with 0 penalty and return request to top of queue
-          db.prepare("UPDATE bookings SET status = 'CANCELLED', cancelled_at = datetime('now') WHERE booking_id = ?").run(b.booking_id);
+          db.prepare("UPDATE bookings SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP WHERE booking_id = ?").run(b.booking_id);
           db.prepare("UPDATE access_passes SET status = 'REVOKED' WHERE booking_id = ?").run(b.booking_id);
           if (b.request_id) {
             db.prepare("UPDATE booking_requests SET status = 'QUEUED', wait_time_seconds = wait_time_seconds + 3600 WHERE request_id = ?").run(b.request_id);

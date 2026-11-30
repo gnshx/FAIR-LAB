@@ -101,10 +101,10 @@ router.get('/sample-pass', async (req, res) => {
       JOIN bookings b ON p.booking_id = b.booking_id
       JOIN users u ON p.user_id = u.user_id
       LEFT JOIN workstations w ON b.machine_id = w.machine_id
-      WHERE p.status = 'VALID' AND datetime(p.expires_at) > datetime('now')
+      WHERE p.status = 'VALID' AND p.expires_at > ?
       ORDER BY p.issued_at DESC
       LIMIT 1
-    `).get();
+    `).get(new Date().toISOString());
 
     // 2. If no valid unexpired pass exists, find the most recent confirmed booking and generate/renew a pass
     if (!pass) {

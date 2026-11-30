@@ -509,7 +509,7 @@ async function submitHybridBookingRequest(params) {
     );
 
     db.prepare("UPDATE booking_requests SET status = 'ALLOCATED', allocation_mode = 'IMMEDIATE' WHERE request_id = ?").run(reqResult.requestId);
-    db.prepare("UPDATE waitlist_entries SET status = 'PROMOTED', updated_at = datetime('now') WHERE request_id = ?").run(reqResult.requestId);
+    db.prepare("UPDATE waitlist_entries SET status = 'PROMOTED', updated_at = CURRENT_TIMESTAMP WHERE request_id = ?").run(reqResult.requestId);
 
     // Transactional notification & PENDING outbox event (published after commit with crash retry)
     db.prepare(`
@@ -630,7 +630,7 @@ function cancelBookingRequest(requestId, userId) {
     }
 
     db.prepare("UPDATE booking_requests SET status = 'CANCELLED' WHERE request_id = ?").run(requestId);
-    db.prepare("UPDATE waitlist_entries SET status = 'CANCELLED', updated_at = datetime('now') WHERE request_id = ?").run(requestId);
+    db.prepare("UPDATE waitlist_entries SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP WHERE request_id = ?").run(requestId);
 
     db.prepare(`
       INSERT INTO audit_logs (log_id, actor_id, actor_name, role, action, target_type, target_id, details)
@@ -819,7 +819,7 @@ async function runWindowAllocationRound({
 
       if (userOverlap) {
         db.prepare("UPDATE booking_requests SET status = 'CANCELLED' WHERE request_id = ?").run(req.request_id);
-        db.prepare("UPDATE waitlist_entries SET status = 'CANCELLED', updated_at = datetime('now') WHERE request_id = ?").run(req.request_id);
+        db.prepare("UPDATE waitlist_entries SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP WHERE request_id = ?").run(req.request_id);
         continue;
       }
 
@@ -908,7 +908,7 @@ async function runWindowAllocationRound({
       }
 
       db.prepare("UPDATE booking_requests SET status = 'ALLOCATED' WHERE request_id = ?").run(req.request_id);
-      db.prepare("UPDATE waitlist_entries SET status = 'PROMOTED', updated_at = datetime('now') WHERE request_id = ?").run(req.request_id);
+      db.prepare("UPDATE waitlist_entries SET status = 'PROMOTED', updated_at = CURRENT_TIMESTAMP WHERE request_id = ?").run(req.request_id);
 
       if (targetDate === getTodayDateString()) {
         db.prepare(`
@@ -953,7 +953,7 @@ async function runWindowAllocationRound({
         WHERE user_id = ? AND semester_id = ?
       `).run(req.user_id, activeSem.semester_id);
       db.prepare(`
-        UPDATE waitlist_entries SET position = ?, status = 'WAITING', updated_at = datetime('now')
+        UPDATE waitlist_entries SET position = ?, status = 'WAITING', updated_at = CURRENT_TIMESTAMP
         WHERE request_id = ?
       `).run(idx + 1, req.request_id);
     });
@@ -1101,7 +1101,7 @@ function cancelBooking(bookingId, userId, reason = 'Student voluntary cancellati
       throw new Error(`Bookings with status "${booking.status}" cannot be cancelled`);
     }
 
-    db.prepare("UPDATE bookings SET status = 'CANCELLED', cancelled_at = datetime('now') WHERE booking_id = ?").run(bookingId);
+    db.prepare("UPDATE bookings SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP WHERE booking_id = ?").run(bookingId);
     if (booking.request_id) {
       db.prepare("UPDATE booking_requests SET status = 'CANCELLED' WHERE request_id = ?").run(booking.request_id);
     }
@@ -1111,7 +1111,7 @@ function cancelBooking(bookingId, userId, reason = 'Student voluntary cancellati
 
     db.prepare(`
       UPDATE session_grants
-      SET status = 'REVOKED', revoked_at = datetime('now'), revocation_reason = ?
+      SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP, revocation_reason = ?
       WHERE booking_id = ? AND status != 'REVOKED'
     `).run(reason, bookingId);
 
@@ -1236,7 +1236,7 @@ async function processNoShows({ bookingId = null, slotId = null, bookingDate = n
 
       db.prepare(`
         UPDATE session_grants
-        SET status = 'REVOKED', revoked_at = datetime('now'), revocation_reason = ?
+        SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP, revocation_reason = ?
         WHERE booking_id = ? AND status != 'REVOKED'
       `).run(`No-show penalty applied`, b.booking_id);
 
@@ -1271,7 +1271,7 @@ async function processNoShows({ bookingId = null, slotId = null, bookingDate = n
         });
         db.prepare(`
           UPDATE student_fairness
-          SET penalty_points = ?, current_score = ?, updated_at = datetime('now')
+          SET penalty_points = ?, current_score = ?, updated_at = CURRENT_TIMESTAMP
           WHERE user_id = ? AND semester_id = ?
         `).run(newPenalty, scoreAfter, b.user_id, b.semester_id);
       }
@@ -1445,9 +1445,19 @@ function publishPendingOutboxEvents(broadcastFn) {
   return count;
 }
 
+// Monotonic outbox cursor column. SQLite: implicit rowid. PostgreSQL: the
+// sequence-backed `seq BIGINT GENERATED ALWAYS AS IDENTITY` (migration 0003).
+// PostgreSQL writers hold a global transaction-scoped advisory lock, so seq
+// allocation order equals commit order: keyset polling on "seq > cursor" can
+// never skip a slower transaction that committed a lower seq later.
+function outboxCursorColumn(db) {
+  return db.dialect === 'postgres' ? 'seq' : 'rowid';
+}
+
 function getLatestOutboxRowId() {
   const db = getDb();
-  const row = db.prepare('SELECT COALESCE(MAX(rowid), 0) AS maxId FROM outbox_events').get();
+  const col = outboxCursorColumn(db);
+  const row = db.prepare(`SELECT COALESCE(MAX(${col}), 0) AS maxId FROM outbox_events`).get();
   return row ? Number(row.maxId) : 0;
 }
 
@@ -1460,11 +1470,12 @@ function getLatestOutboxRowId() {
 function tailOutboxEventsSince(lastRowId, broadcastFn) {
   if (typeof broadcastFn !== 'function') return lastRowId;
   const db = getDb();
+  const col = outboxCursorColumn(db);
   const rows = db.prepare(`
-    SELECT rowid, event_id, event_type, payload
+    SELECT ${col} AS cursor_id, event_id, event_type, payload
     FROM outbox_events
-    WHERE rowid > ?
-    ORDER BY rowid ASC
+    WHERE ${col} > ?
+    ORDER BY ${col} ASC
     LIMIT 100
   `).all(lastRowId);
 
@@ -1473,7 +1484,7 @@ function tailOutboxEventsSince(lastRowId, broadcastFn) {
   let cursor = lastRowId;
   invalidateAvailabilityCache();
   for (const evt of rows) {
-    cursor = Number(evt.rowid);
+    cursor = Number(evt.cursor_id);
     try {
       const parsed = JSON.parse(evt.payload);
       broadcastFn(evt.event_type, { ...parsed, eventId: evt.event_id }, { eventId: evt.event_id });

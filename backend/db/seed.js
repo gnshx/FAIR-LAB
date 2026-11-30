@@ -134,10 +134,11 @@ function ensureLayoutUpgraded(db) {
   if (count < 84) {
     console.log(`[Seed] Upgrading Lab L-106 inventory from ${count} to 84 workstations (Block A 6x10 + Block B 4x6)...`);
     const upsert = db.prepare(`
-      INSERT OR IGNORE INTO workstations (
+      INSERT INTO workstations (
         machine_id, lab_id, block_code, row_num, seat_num, block_seat_num, display_label,
         gpu_model, configured_gpu_model, vram_gb, ram_gb, cpu_model, status
       ) VALUES (?, 'lab-l106', ?, ?, ?, ?, ?, ?, ?, 12.0, 32, ?, ?)
+      ON CONFLICT (machine_id) DO NOTHING
     `);
     const updateMeta = db.prepare(`
       UPDATE workstations
@@ -211,17 +212,26 @@ function ensureTodayBookingsSeeded(db) {
       ];
 
       const insertRequest = db.prepare(`
-        INSERT OR REPLACE INTO booking_requests (
+        INSERT INTO booking_requests (
           request_id, user_id, slot_id, booking_date, start_time, end_time,
           duration_minutes, preferred_machine_id, compute_purpose, research_field,
           priority_score_snapshot, wait_time_seconds, status
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (request_id) DO UPDATE SET
+          user_id = excluded.user_id, slot_id = excluded.slot_id, booking_date = excluded.booking_date,
+          start_time = excluded.start_time, end_time = excluded.end_time, duration_minutes = excluded.duration_minutes,
+          preferred_machine_id = excluded.preferred_machine_id, compute_purpose = excluded.compute_purpose,
+          research_field = excluded.research_field, priority_score_snapshot = excluded.priority_score_snapshot,
+          wait_time_seconds = excluded.wait_time_seconds, status = excluded.status
       `);
 
       const insertWaitlist = db.prepare(`
-        INSERT OR REPLACE INTO waitlist_entries (
+        INSERT INTO waitlist_entries (
           waitlist_id, request_id, user_id, slot_id, booking_date, priority_score, position
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (waitlist_id) DO UPDATE SET
+          request_id = excluded.request_id, user_id = excluded.user_id, slot_id = excluded.slot_id,
+          booking_date = excluded.booking_date, priority_score = excluded.priority_score, position = excluded.position
       `);
 
       queueSample.forEach((q, idx) => {
@@ -265,11 +275,12 @@ function ensureTodayBookingsSeeded(db) {
   ];
 
   const insertBooking = db.prepare(`
-    INSERT OR IGNORE INTO bookings (
+    INSERT INTO bookings (
       booking_id, request_id, user_id, machine_id, slot_id, booking_date,
       start_time, end_time, duration_minutes, demand_level, demand_ratio,
       semester_id, status, booked_at, confirmed_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (booking_id) DO NOTHING
   `);
 
   const existingBookings = db.prepare("SELECT user_id, slot_id, machine_id, start_time, end_time FROM bookings WHERE booking_date = ? AND status IN ('CONFIRMED', 'CHECKED_IN')").all(today);
@@ -308,7 +319,7 @@ function ensureTodayBookingsSeeded(db) {
       } catch (err) {
         // Demo occupancy is cosmetic: skip rows that collide with real or
         // concurrently-seeded bookings (overlap triggers) instead of crashing boot.
-        if (!String(err.code || '').startsWith('SQLITE_CONSTRAINT')) throw err;
+        if (!(err.isConstraintViolation || String(err.code || '').startsWith('SQLITE_CONSTRAINT'))) throw err;
       }
     }
   }
@@ -443,7 +454,7 @@ async function seedDatabase() {
   `);
 
   const insertPolicy = db.prepare(`
-    INSERT OR REPLACE INTO policy_config (
+    INSERT INTO policy_config (
       id, base_score, min_priority_floor, deduction_per_booking,
       deduction_per_hour, high_demand_deduction_per_hour, high_demand_threshold,
       no_show_penalty, cancellation_window_hours, grace_period_minutes,
@@ -451,6 +462,16 @@ async function seedDatabase() {
       max_duration_minutes, max_daily_hours, max_daily_bookings, require_ticket_release
     )
     VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 30, 120, ?, ?, 0)
+    ON CONFLICT (id) DO UPDATE SET
+      base_score = excluded.base_score, min_priority_floor = excluded.min_priority_floor,
+      deduction_per_booking = excluded.deduction_per_booking, deduction_per_hour = excluded.deduction_per_hour,
+      high_demand_deduction_per_hour = excluded.high_demand_deduction_per_hour,
+      high_demand_threshold = excluded.high_demand_threshold, no_show_penalty = excluded.no_show_penalty,
+      cancellation_window_hours = excluded.cancellation_window_hours, grace_period_minutes = excluded.grace_period_minutes,
+      lab_open_time = excluded.lab_open_time, lab_close_time = excluded.lab_close_time,
+      slot_interval_minutes = excluded.slot_interval_minutes, min_duration_minutes = excluded.min_duration_minutes,
+      max_duration_minutes = excluded.max_duration_minutes, max_daily_hours = excluded.max_daily_hours,
+      max_daily_bookings = excluded.max_daily_bookings, require_ticket_release = excluded.require_ticket_release
   `);
 
   const insertRequest = db.prepare(`
@@ -510,8 +531,9 @@ async function seedDatabase() {
 
     // 4b. Monday–Friday Academic Lab Timetable (General IIT Bhilai Lab Classes)
     const insertTimetable = db.prepare(`
-      INSERT OR IGNORE INTO lab_timetable (entry_id, lab_id, day_of_week, start_time, end_time, title, course_code, instructor, is_active)
+      INSERT INTO lab_timetable (entry_id, lab_id, day_of_week, start_time, end_time, title, course_code, instructor, is_active)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      ON CONFLICT (entry_id) DO NOTHING
     `);
     const academicClasses = [
       ['tt-mon-cs201', 1, '14:00', '16:00', 'Data Structures & Algorithms Lab', 'CS201', 'Dr. A. K. Sharma'],
@@ -526,8 +548,9 @@ async function seedDatabase() {
 
     // 4c. Initial Ticket Releases (Today & Tomorrow open access drops)
     const insertTicketRelease = db.prepare(`
-      INSERT OR IGNORE INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, title, total_tickets, status, released_by)
+      INSERT INTO ticket_releases (release_id, lab_id, release_date, start_time, end_time, title, total_tickets, status, released_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'RELEASED', 'usr-admin-sharma')
+      ON CONFLICT (release_id) DO NOTHING
     `);
     const todayIso = getTodayDateString();
     const tmrwDate = new Date(`${todayIso}T00:00:00Z`);

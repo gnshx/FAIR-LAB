@@ -519,7 +519,7 @@ function updateTicketReleaseStatus(releaseId, { status, totalTickets, title }, a
 
   db.prepare(`
     UPDATE ticket_releases
-    SET status = ?, total_tickets = ?, title = ?, released_at = CASE WHEN ? = 'RELEASED' THEN datetime('now') ELSE released_at END
+    SET status = ?, total_tickets = ?, title = ?, released_at = CASE WHEN ? = 'RELEASED' THEN CURRENT_TIMESTAMP ELSE released_at END
     WHERE release_id = ?
   `).run(nextStatus, nextTotal, nextTitle, nextStatus, releaseId);
 

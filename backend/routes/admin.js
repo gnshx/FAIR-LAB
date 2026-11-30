@@ -129,7 +129,7 @@ router.put('/policy', requireAdmin, validateBody(policyUpdateSchema), (req, res)
           max_daily_hours = ?,
           max_daily_bookings = ?,
           require_ticket_release = ?,
-          updated_at = datetime('now')
+          updated_at = CURRENT_TIMESTAMP
       WHERE id = 1
     `).run(
       req.body.policy_version || current.policy_version || 'fairlab-v2',
@@ -592,7 +592,7 @@ router.put('/ticket-release-mode', requireAdmin, validateBody(ticketModeSchema),
   try {
     const db = getDb();
     const val = req.body.requireTicketRelease ? 1 : 0;
-    db.prepare(`UPDATE policy_config SET require_ticket_release = ?, updated_at = datetime('now') WHERE id = 1`).run(val);
+    db.prepare(`UPDATE policy_config SET require_ticket_release = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1`).run(val);
     db.prepare(`
       INSERT INTO audit_logs (log_id, actor_id, actor_name, role, action, target_type, target_id, details)
       VALUES (?, ?, ?, 'admin', 'TICKET_MODE_UPDATE', 'policy_config', '1', ?)

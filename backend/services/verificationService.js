@@ -178,14 +178,14 @@ function recordCheckIn(passId, operatorId = 'usr-watchman-ram', notes = 'Turnsti
     // Reset cumulative wait upon successful entry
     db.prepare(`
       UPDATE student_fairness
-      SET cumulative_wait_seconds = 0, updated_at = datetime('now')
+      SET cumulative_wait_seconds = 0, updated_at = CURRENT_TIMESTAMP
       WHERE user_id = ? AND semester_id = ?
     `).run(pass.user_id, pass.semester_id);
 
     const entryId = `entry-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     db.prepare(`
       INSERT INTO entry_logs (entry_id, pass_id, booking_id, user_id, checked_by, check_in_time, gate_node, status, notes)
-      VALUES (?, ?, ?, ?, ?, datetime('now'), 'Edge Node Alpha', 'AUTHORIZED', ?)
+      VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'Edge Node Alpha', 'AUTHORIZED', ?)
     `).run(entryId, passId, pass.booking_id, pass.user_id, operatorId, notes);
 
     return {
@@ -246,7 +246,7 @@ function recordCheckOut(bookingOrPassId, operatorId = 'usr-watchman-ram', notes 
 
     db.prepare(`
       UPDATE session_grants
-      SET status = 'EXPIRED', revoked_at = datetime('now'), revocation_reason = 'Session checked out'
+      SET status = 'EXPIRED', revoked_at = CURRENT_TIMESTAMP, revocation_reason = 'Session checked out'
       WHERE booking_id = ? AND status != 'REVOKED'
     `).run(booking.booking_id);
 
@@ -270,7 +270,7 @@ function recordCheckOut(bookingOrPassId, operatorId = 'usr-watchman-ram', notes 
 
     db.prepare(`
       UPDATE entry_logs
-      SET check_out_time = datetime('now'), status = 'CHECKED_OUT', notes = ?
+      SET check_out_time = CURRENT_TIMESTAMP, status = 'CHECKED_OUT', notes = ?
       WHERE booking_id = ? AND check_out_time IS NULL
     `).run(notes, booking.booking_id);
 
@@ -305,7 +305,7 @@ function recordCheckOut(bookingOrPassId, operatorId = 'usr-watchman-ram', notes 
           high_demand_count = ?,
           high_demand_hours = ?,
           current_score = ?,
-          updated_at = datetime('now')
+          updated_at = CURRENT_TIMESTAMP
       WHERE user_id = ? AND semester_id = ?
     `).run(
       newBookingCount,
