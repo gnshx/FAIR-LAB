@@ -8,8 +8,11 @@ export default function AdminWorkstationsView() {
   const isAdmin = profile?.user?.role === 'admin';
 
   const [workstations, setWorkstations] = useState([]);
+  const [endpoints, setEndpoints] = useState([]);
   const [filter, setFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [endpointsLoading, setEndpointsLoading] = useState(false);
+  const [endpointError, setEndpointError] = useState('');
   const [banner, setBanner] = useState(null);
 
   const fetchWorkstations = useCallback(async () => {
@@ -26,10 +29,36 @@ export default function AdminWorkstationsView() {
     }
   }, []);
 
+  const fetchEndpoints = useCallback(async () => {
+    if (!isAdmin) return;
+    setEndpointsLoading(true);
+    try {
+      const res = await fetch('/api/v2/endpoints', {
+        cache: 'no-store',
+        headers: { 'x-user-id': currentUser }
+      });
+      if (!res.ok) throw new Error(`Endpoint summary unavailable (HTTP ${res.status})`);
+      const data = await res.json();
+      setEndpoints(data.endpoints || []);
+      setEndpointError('');
+    } catch (error) {
+      setEndpointError(error.message || 'Could not load registered endpoints.');
+    } finally {
+      setEndpointsLoading(false);
+    }
+  }, [currentUser, isAdmin]);
+
   useEffect(() => {
     setLoading(true);
     fetchWorkstations();
   }, [fetchWorkstations]);
+
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    fetchEndpoints();
+    const timer = window.setInterval(fetchEndpoints, 30000);
+    return () => window.clearInterval(timer);
+  }, [isAdmin, fetchEndpoints]);
 
   useEffect(() => {
     const unsubs = [
@@ -103,6 +132,47 @@ export default function AdminWorkstationsView() {
     return workstations;
   }, [workstations, filter]);
 
+  const endpointStats = useMemo(() => {
+    const now = Date.now();
+    const fresh = endpoint => {
+      const seenAt = Date.parse(endpoint.last_seen_at || '');
+      return endpoint.agent_status === 'HEALTHY' && endpoint.status === 'ACTIVE' &&
+        Number.isFinite(seenAt) && now - seenAt <= 120000;
+    };
+    return {
+      registered: endpoints.length,
+      fresh: endpoints.filter(fresh).length,
+      incidents: endpoints.reduce((total, endpoint) => total + endpoint.open_incident_count, 0),
+      bookedMinutes: endpoints.reduce((total, endpoint) => total + endpoint.booked_minutes_today, 0)
+    };
+  }, [endpoints]);
+
+  const heartbeatLabel = endpoint => {
+    if (!endpoint.last_seen_at) return 'Never seen';
+    if (endpoint.agent_status === 'DEGRADED' || endpoint.status === 'DEGRADED') return 'Degraded';
+    const ageMs = Date.now() - Date.parse(endpoint.last_seen_at);
+    if (Number.isFinite(ageMs) && ageMs <= 120000 && endpoint.agent_status === 'HEALTHY' && endpoint.status === 'ACTIVE') return 'Healthy';
+    return 'Stale';
+  };
+
+  const inventoryLabel = state => ({
+    MATCH: 'Matches baseline',
+    CHANGED: 'Changed',
+    UNBASELINED: 'Needs approval',
+    NO_INVENTORY: 'No inventory'
+  }[state] || state);
+
+  const endpointStateClass = state => ({
+    Healthy: 'bg-[#DCFCE7] text-[#15803D]',
+    'Matches baseline': 'bg-[#DCFCE7] text-[#15803D]',
+    Changed: 'bg-[#FEE2E2] text-[#DC2626]',
+    Degraded: 'bg-[#FEF3C7] text-[#B45309]',
+    Stale: 'bg-[#FEF3C7] text-[#B45309]',
+    'Needs approval': 'bg-[#FEF3C7] text-[#B45309]',
+    'Never seen': 'bg-[#F1F5F9] text-[#64748B]',
+    'No inventory': 'bg-[#F1F5F9] text-[#64748B]'
+  }[state] || 'bg-[#F1F5F9] text-[#64748B]');
+
   return (
     <div className="flex flex-col w-full gap-5">
       {/* Header Row (Exact 09_admin_workstations.png) */}
@@ -144,6 +214,123 @@ export default function AdminWorkstationsView() {
             <span className="material-symbols-outlined text-[16px]">close</span>
           </button>
         </div>
+      )}
+
+      {isAdmin && (
+        <section className="flex flex-col gap-4" aria-labelledby="endpoint-fleet-title">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="endpoint-fleet-title" className="text-[18px] font-bold text-[#0F172A]">Registered endpoint fleet</h2>
+              <p className="mt-1 text-xs text-[#64748B]">Heartbeat, approved inventory, incidents and booked lab time</p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchEndpoints}
+              disabled={endpointsLoading}
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-60"
+              title="Refresh registered endpoint data"
+            >
+              <span className="material-symbols-outlined text-[16px]">refresh</span>
+              Refresh
+            </button>
+          </div>
+
+          {endpointError && (
+            <div role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]">
+              {endpointError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="fl-card p-4">
+              <span className="text-xs text-[#64748B]">Registered agents</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]">{endpointStats.registered}</div>
+            </div>
+            <div className="fl-card p-4">
+              <span className="text-xs text-[#64748B]">Fresh heartbeats</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]">{endpointStats.fresh}</div>
+            </div>
+            <div className="fl-card p-4">
+              <span className="text-xs text-[#64748B]">Open incidents</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]">{endpointStats.incidents}</div>
+            </div>
+            <div className="fl-card p-4">
+              <span className="text-xs text-[#64748B]">Booked hours today</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]" title="Sum of scheduled booking durations, not measured GPU execution time">
+                {(endpointStats.bookedMinutes / 60).toFixed(1)}
+              </div>
+            </div>
+          </div>
+
+          <div className="fl-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] text-left text-xs">
+                <thead className="border-b border-[#F1F5F9] bg-white text-[11px] font-medium text-[#94A3B8]">
+                  <tr>
+                    <th className="px-5 py-3 font-medium">Workstation</th>
+                    <th className="px-4 py-3 font-medium">OS / agent</th>
+                    <th className="px-4 py-3 font-medium">Heartbeat</th>
+                    <th className="px-4 py-3 text-right font-medium">Booked hours</th>
+                    <th className="px-4 py-3 text-right font-medium">Sessions</th>
+                    <th className="px-4 py-3 text-right font-medium">Events · 24h</th>
+                    <th className="px-4 py-3 text-right font-medium">Incidents</th>
+                    <th className="px-5 py-3 font-medium">Inventory baseline</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+                  {endpointsLoading && endpoints.length === 0 ? (
+                    <tr><td colSpan="8" className="px-5 py-8 text-center text-[#64748B]">Loading registered endpoints…</td></tr>
+                  ) : endpoints.length === 0 ? (
+                    <tr><td colSpan="8" className="px-5 py-8 text-center text-[#64748B]">No endpoints have registered.</td></tr>
+                  ) : endpoints.map(endpoint => {
+                    const heartbeat = heartbeatLabel(endpoint);
+                    const inventory = inventoryLabel(endpoint.inventory_state);
+                    const seenAt = Date.parse(endpoint.last_seen_at || '');
+                    const seenText = Number.isFinite(seenAt)
+                      ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(seenAt)
+                      : '—';
+                    return (
+                      <tr key={endpoint.workstation_id} className="hover:bg-[#F8FAFC]">
+                        <td className="px-5 py-3.5">
+                          <div className="font-mono font-bold text-[#0F172A]">{endpoint.workstation_id}</div>
+                          <div className="mt-0.5 text-[11px] text-[#64748B]">{endpoint.hostname}</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-[#475569]">
+                          <div>Ubuntu {endpoint.os_version || '—'}</div>
+                          <div className="mt-0.5 text-[11px] text-[#64748B]">Agent {endpoint.agent_version || '—'}</div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${endpointStateClass(heartbeat)}`}>
+                            {heartbeat}
+                          </span>
+                          <div className="mt-1 text-[10px] text-[#64748B]">{seenText}</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right text-[#334155]" title="Scheduled duration, not GPU runtime">
+                          {(Number(endpoint.booked_minutes_today || 0) / 60).toFixed(1)}h
+                        </td>
+                        <td className="px-4 py-3.5 text-right text-[#334155]">{endpoint.sessions_today}</td>
+                        <td className="px-4 py-3.5 text-right text-[#334155]">{endpoint.events_24h_count}</td>
+                        <td className="px-4 py-3.5 text-right">
+                          <span className={endpoint.open_incident_count ? 'font-bold text-[#DC2626]' : 'text-[#64748B]'}>
+                            {endpoint.open_incident_count}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${endpointStateClass(inventory)}`}>
+                            {inventory}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] text-[#64748B]">
+              Booked hours are derived from scheduled sessions. Live GPU utilization, VRAM, and temperature remain unavailable until the endpoint agent reports them.
+            </div>
+          </div>
+        </section>
       )}
 
       {/* 4 Status KPI Cards */}
