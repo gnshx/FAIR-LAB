@@ -38,6 +38,20 @@ async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await
     assert.equal((await request('POST', '/api/v2/endpoints/L106-PC-01/events', event, { 'x-endpoint-token': token })).status, 202);
     assert.equal((await request('POST', '/api/v2/endpoints/L106-PC-01/events', event, { 'x-endpoint-token': token })).status, 202);
     assert.equal((await request('POST', '/api/v2/endpoints/heartbeat', { workstationId: 'L106-PC-02', agentVersion: '1', osVersion: '24.04', agentStatus: 'HEALTHY', capabilities: [] }, { 'x-endpoint-token': token })).status, 503);
+    assert.equal((await request('GET', '/api/v2/endpoints')).status, 401);
+    // Spoofing: PC-01's credential + body workstationId must not write to PC-02's URL
+    r = await request('POST', '/api/v2/endpoints/L106-PC-02/inventory', { workstationId: 'L106-PC-01', observation: { gpu: 'forged' } }, { 'x-endpoint-token': token });
+    assert.equal(r.status, 403, 'cross-workstation inventory spoof must be rejected');
+    r = await request('POST', '/api/v2/endpoints/L106-PC-02/events', { ...event, eventId: 'event-spoof-01', workstationId: 'L106-PC-01' }, { 'x-endpoint-token': token });
+    assert.equal(r.status, 403, 'cross-workstation event spoof must be rejected');
+    r = await request('GET', '/api/v2/endpoints', null, { 'x-user-id': 'usr-admin-sharma' });
+    assert.equal(r.status, 200);
+    const managedEndpoint = r.body.endpoints.find(endpoint => endpoint.workstation_id === 'L106-PC-01');
+    assert.ok(managedEndpoint);
+    assert.equal(managedEndpoint.inventory_state, 'CHANGED');
+    assert.equal(managedEndpoint.open_incident_count, 1);
+    assert.equal(managedEndpoint.events_24h_count, 1);
+    assert.equal(typeof managedEndpoint.booked_minutes_today, 'number');
     console.log('PASS: Phase 3 endpoint pilot acceptance tests');
   } finally { child.kill('SIGTERM'); fs.rmSync(dbPath, { force: true }); fs.rmSync(`${dbPath}-wal`, { force: true }); fs.rmSync(`${dbPath}-shm`, { force: true }); }
 })().catch(err => { console.error(err); process.exit(1); });
