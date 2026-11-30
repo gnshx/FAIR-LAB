@@ -1,7 +1,15 @@
 const { getDb } = require('../db/database');
 const { calculateHoursDemandScore } = require('./fairnessEngine');
 const { invalidateAvailabilityCache } = require('./availabilityService');
-const { parseTimeToMinutes } = require('../db/seed');
+const { parseTimeToMinutes, getTodayDateString } = require('../db/seed');
+const config = require('../config');
+
+// A pass only opens the gate on its booking's own date. (Relaxed in dev/test mode, where
+// fixtures check in future-dated bookings and identity is already header-controlled.)
+function isWrongDayForEntry(bookingDate) {
+  if (config.isDevAuthEnabled()) return false;
+  return bookingDate !== getTodayDateString();
+}
 
 /**
  * Validates a pass token presented to the watchman
@@ -96,6 +104,16 @@ function verifyToken(rawInput) {
     };
   }
 
+  if (isWrongDayForEntry(pass.booking_date)) {
+    return {
+      authorized: false,
+      code: 'WRONG_DAY',
+      message: `This pass is for ${pass.booking_date}, not today.`,
+      pass,
+      student: { name: pass.student_name, roll_no: pass.roll_no, department: pass.department, avatar: pass.avatar_url }
+    };
+  }
+
   return {
     authorized: true,
     code: 'ENTRY_AUTHORIZED',
@@ -134,7 +152,7 @@ function recordCheckIn(passId, operatorId = 'usr-watchman-ram', notes = 'Turnsti
 
   const tx = db.transaction(() => {
     const pass = db.prepare(`
-      SELECT p.*, b.machine_id, b.slot_id, b.user_id, b.semester_id, b.status as booking_status, u.name, u.roll_no
+      SELECT p.*, b.machine_id, b.slot_id, b.user_id, b.semester_id, b.status as booking_status, b.booking_date, u.name, u.roll_no
       FROM access_passes p
       JOIN bookings b ON p.booking_id = b.booking_id
       JOIN users u ON b.user_id = u.user_id
@@ -146,6 +164,7 @@ function recordCheckIn(passId, operatorId = 'usr-watchman-ram', notes = 'Turnsti
     if (pass.status !== 'VALID') throw new Error(`Cannot check in pass with status "${pass.status}"`);
     if (pass.booking_status !== 'CONFIRMED') throw new Error(`Cannot check in booking with status "${pass.booking_status}"`);
     if (new Date(pass.expires_at) < new Date()) throw new Error('Pass has expired and cannot be checked in');
+    if (isWrongDayForEntry(pass.booking_date)) throw new Error(`Pass is for ${pass.booking_date}; entry is only allowed on the booking date`);
 
     db.prepare("UPDATE access_passes SET status = 'CHECKED_IN' WHERE pass_id = ?").run(passId);
     db.prepare("UPDATE bookings SET status = 'CHECKED_IN' WHERE booking_id = ?").run(pass.booking_id);

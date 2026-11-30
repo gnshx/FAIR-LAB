@@ -41,8 +41,24 @@ async function generateAccessPass(bookingIdOrOpts, userId, rollNo, machineId, sl
   const tokenHash = crypto.createHmac('sha256', config.HMAC_SECRET).update(payloadString).digest('hex');
   const signedToken = `FAIRPASS:${bId}:${tokenHash.substring(0, 16)}`;
 
-  // Default expiry: 4 hours from now
-  const expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+  // Expire 1h after the booking window ends (IST). The old "4h after issue" rule made
+  // passes for future-dated bookings expire before the booking day even started.
+  let expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+  try {
+    const b = db.prepare(`
+      SELECT b.booking_date, COALESCE(b.end_time, s.end_time) AS end_time
+      FROM bookings b LEFT JOIN lab_slots s ON b.slot_id = s.slot_id
+      WHERE b.booking_id = ?
+    `).get(bId);
+    if (b && /^\d{4}-\d{2}-\d{2}$/.test(b.booking_date || '') && /^\d{2}:\d{2}$/.test(b.end_time || '')) {
+      const endIst = new Date(`${b.booking_date}T${b.end_time}:00+05:30`).getTime();
+      if (Number.isFinite(endIst)) {
+        expiresAt = new Date(Math.max(endIst + 60 * 60 * 1000, Date.now() + 15 * 60 * 1000)).toISOString();
+      }
+    }
+  } catch {
+    // fall back to the issue-relative expiry
+  }
 
   // Opaque QR Code payload (zero personal data / PII per HLD Section 12)
   const qrData = {

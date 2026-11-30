@@ -222,6 +222,13 @@ function submitBookingRequest({
     if (interval.bookingDate < getTodayDateString()) {
       throw new Error(`Cannot book workstations in the past (${interval.bookingDate}). Choose today or a future date.`);
     }
+    // Bound how far ahead a student can reserve (previously unlimited, e.g. 2099-01-01 was accepted)
+    const maxAdvanceDays = Number(process.env.FAIRLAB_MAX_ADVANCE_DAYS) || 120;
+    const horizon = new Date(`${getTodayDateString()}T00:00:00Z`);
+    horizon.setUTCDate(horizon.getUTCDate() + maxAdvanceDays);
+    if (interval.bookingDate > horizon.toISOString().slice(0, 10)) {
+      throw new Error(`Bookings can be made at most ${maxAdvanceDays} days in advance (${interval.bookingDate} is too far ahead).`);
+    }
 
     // 3b. Enforce Holidays, Extra Day Hours, Mon–Fri Academic Lab Timetable, Max 2h Limit, and Admin Ticket Releases
     const schedStatus = checkIntervalScheduleStatus(
