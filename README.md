@@ -358,10 +358,16 @@ erDiagram
 
 ## Security, RBAC & Anti-Abuse Hardening
 
-- **Signed JWT + `HttpOnly` Session Architecture**: `POST /api/auth/login` verifies the `@iitbhilai.ac.in` account and issues a signed HS256 JWT (`Authorization: Bearer`) plus an `HttpOnly; SameSite=Lax` cookie (`fairlab_session`). Auth middleware extracts `user_id`, `role`, and `permissions` strictly from the verified token and database state. Client-supplied `x-user-id` headers and `/api/auth/switch-user` are strictly disabled in `NODE_ENV=production`. *(Note: domain suffix filtering is paired with institute SSO / Google Workspace OAuth `hd=iitbhilai.ac.in` for production ownership verification.)*
+- **Signed JWT + `HttpOnly` Session Architecture**: `POST /api/auth/login` verifies the `@iitbhilai.ac.in` account and issues a signed HS256 JWT (`Authorization: Bearer`) plus an `HttpOnly; SameSite=Lax` cookie (`fairlab_session`). Auth middleware extracts `user_id`, `role`, and `permissions` strictly from the verified token and database state. *(Note: domain suffix filtering is paired with institute SSO / Google Workspace OAuth `hd=iitbhilai.ac.in` for production ownership verification.)*
+- **Secure-by-default developer conveniences**: Client-supplied `x-user-id` impersonation, `/api/auth/switch-user`, the `/api/auth/users` directory, the `/api/access/sample-pass` minter and the shared demo passwords are enabled **only** when `NODE_ENV` is explicitly `development` or `test` (demo credentials additionally via `FAIRLAB_DEMO_MODE=1`). An **unset** `NODE_ENV` is treated as a real deployment, so none of these shortcuts are active unless deliberately turned on.
+- **No shared production credentials**: The seeded `demo` password and the well-known demonstration passwords never authenticate in a real deployment. Set real per-account passwords with `FAIRLAB_NEW_PASSWORD='…' node backend/scripts/set-password.js <email>`; the server logs a warning at startup if any admin account still carries the default `demo` password.
+- **Login hardening**: Unknown and known accounts return an identical `INVALID_CREDENTIALS` response with equalized scrypt timing (no account enumeration); login is rate-limited per client IP **and** per account.
+- **DoS-resistant analytics & sockets**: `/api/fairness/simulation` parameters are clamped like `/compare-policies` (a single request could previously block the event loop for minutes); the WebSocket hub caps inbound frame size and connection count and **never** broadcasts student identities or fairness scores.
 - **Two-Role RBAC + Scoped `ACCESS_OPERATOR` Permission**: FairLab maintains strictly **two application roles** (`student` and `admin`). Sensitive gate check-in/check-out operations require an `admin` account explicitly holding the `ACCESS_OPERATOR` permission — keeping the role model clean while following least privilege.
 - **IDOR Prevention**: Booking and request cancellations strictly verify ownership (`owner === caller || role === 'admin'`).
-- **Cryptographic Zero-PII QR Passes**: Signed via HMAC-SHA256 (`FAIRPASS:<bookingId>:<hmac16>`) using runtime-configured secrets (no hardcoded credentials in source or Docker config), preventing replay (`ALREADY_CHECKED_IN`) and double check-out.
+- **Cryptographic Zero-PII QR Passes**: Signed via HMAC-SHA256 (`FAIRPASS:<bookingId>:<hmac16>`) using runtime-configured secrets (no hardcoded credentials in source or Docker config), preventing replay (`ALREADY_CHECKED_IN`) and double check-out. Passes expire relative to the booking's own end time and a pass only opens the gate **on its booking date** (`WRONG_DAY`).
+- **Endpoint identity integrity**: The endpoint-agent credential is validated against the workstation actually being written (a mismatched body `workstationId` is rejected `403`), and the shared bootstrap token cannot re-point an already-registered workstation.
+- **Bounded booking horizon**: Reservations are accepted at most `FAIRLAB_MAX_ADVANCE_DAYS` (default `120`) ahead, closing far-future booking abuse.
 - **Transactional Outbox Reliability**: Bookings and allocation rounds commit `PENDING` rows to `outbox_events` inside the same database transaction and flush them via a crash-resilient Outbox Publisher (`PENDING → PUBLISHED`).
 - **Zod v4 Validation & Flood Control**: Strict schema validation (`HTTP 400`), `64 KB` JSON body limit (`HTTP 413`), parameterized SQL throughout, and sliding-window per-user rate limiting (`HTTP 429`).
 
@@ -442,11 +448,25 @@ npm install && (cd backend && npm install) && (cd frontend && npm install)
 # 2. Build production frontend
 cd frontend && npm run build && cd ..
 
-# 3. Start FairLab API + WebSockets + UI on http://localhost:5000
+# 3a. Start FairLab for a local DEMO (enables demo logins + persona switching)
+npm run dev:backend        # sets NODE_ENV=development
+
+# 3b. OR start in real-deployment mode (demo shortcuts OFF) on http://localhost:5000
 cd backend && node server.js
 ```
 
-### Verified Demo Accounts (`@iitbhilai.ac.in` · Two-Role Model)
+> ⚠️ `node server.js` with no `NODE_ENV` runs in **secure mode**: the `demo` password, persona switching and `x-user-id` impersonation are disabled. For the demo experience use `npm run dev:backend`, or set `FAIRLAB_DEMO_MODE=1`.
+
+### Security-relevant environment variables
+| Variable | Default | Effect |
+| :--- | :---: | :--- |
+| `NODE_ENV` | *(unset → secure)* | `development`/`test` enable `x-user-id`, `/auth/switch-user`, `/auth/users`, demo passwords & `sample-pass`. Anything else (incl. unset) is treated as production. |
+| `FAIRLAB_DEMO_MODE` | `0` | `1` enables shared demo credentials & `sample-pass` **without** enabling header impersonation — for safe public demos. |
+| `JWT_SECRET`, `HMAC_SECRET` | *(required in prod)* | ≥16-char signing secrets; the server refuses to start in `NODE_ENV=production` if missing. |
+| `TRUST_PROXY` | *(off)* | Set to `1`/`loopback`/a hop count only when behind a known reverse proxy, so `X-Forwarded-For` is trusted for rate limiting. |
+| `FAIRLAB_MAX_ADVANCE_DAYS` | `120` | Maximum days ahead a student may book. |
+
+### Verified Demo Accounts (`@iitbhilai.ac.in` · Two-Role Model) — demo mode only
 | Role | Scoped Permissions | Institute Email | Password | Workspace |
 | :--- | :--- | :--- | :---: | :--- |
 | **`student`** | Standard | `ganesh.k@iitbhilai.ac.in` *(or `priya.s@iitbhilai.ac.in`, `rahul.v@iitbhilai.ac.in`)* | `demo` | Student Workspace (5 views) |

@@ -593,8 +593,28 @@ async function V6_jwtAndProductionSecurity() {
   assert(badProdExit !== 0 && badProdExit !== -1, 'V6.4  NODE_ENV=production refuses startup when JWT_SECRET/HMAC_SECRET missing');
 
   // 5. Boot real NODE_ENV=production server and verify zero-trust hardening!
+  // 4b. Real production (no demo mode): shared demo passwords must NOT grant access
+  const strictProc = spawnServer(PROD_PORT, {
+    NODE_ENV: 'production',
+    CORS_ORIGIN: 'https://fairlab.iitbhilai.ac.in'
+  });
+  try {
+    await waitForHealth(PROD_BASE);
+    const strictDemo = await login(PROD_API, 'aksharma@iitbhilai.ac.in', 'FairLab@106');
+    const strictDemo2 = await login(PROD_API, 'aksharma@iitbhilai.ac.in', 'demo-password');
+    assert(strictDemo.status === 401 && strictDemo2.status === 401,
+      'V6.4b Production without FAIRLAB_DEMO_MODE rejects hardcoded demo passwords (401)');
+    const unknown = await login(PROD_API, 'nobody-here@iitbhilai.ac.in', 'whatever');
+    assert(unknown.status === 401 && unknown.json?.code === 'INVALID_CREDENTIALS',
+      'V6.4c Unknown accounts get the same INVALID_CREDENTIALS response (no account enumeration)');
+  } finally {
+    await stopServer(strictProc);
+  }
+
+  // 5. Production-hardened server in explicit demo mode (shared demo credentials allowed)
   const prodProc = spawnServer(PROD_PORT, {
     NODE_ENV: 'production',
+    FAIRLAB_DEMO_MODE: '1',
     CORS_ORIGIN: 'https://fairlab.iitbhilai.ac.in'
   });
   try {
