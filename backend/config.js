@@ -33,7 +33,22 @@ function resolveSecret(envKey) {
   return crypto.randomBytes(32).toString('hex');
 }
 
+// Insecure developer conveniences (x-user-id impersonation, persona switching,
+// unauthenticated defaults) are opt-in: they require NODE_ENV to be explicitly
+// "development" or "test". An unset NODE_ENV is treated as a real deployment.
+function isDevAuthEnabled() {
+  return process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
+}
+
+// Shared demo passwords, the seeded "demo" password and the sample-pass minting
+// endpoint. Enabled in dev/test, or explicitly via FAIRLAB_DEMO_MODE=1.
+function isDemoMode() {
+  return isDevAuthEnabled() || process.env.FAIRLAB_DEMO_MODE === '1';
+}
+
 module.exports = {
+  isDevAuthEnabled,
+  isDemoMode,
   PORT: process.env.PORT || 5000,
   HOST: process.env.HOST || '0.0.0.0',
   JWT_SECRET: resolveSecret('JWT_SECRET'),

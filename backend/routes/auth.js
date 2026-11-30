@@ -1,4 +1,5 @@
 const express = require('express');
+const config = require('../config');
 const router = express.Router();
 const { getDb } = require('../db/database');
 const { validateBody, z } = require('../middleware/validation');
@@ -9,7 +10,9 @@ const {
   resolveAuthenticatedUser,
   parsePermissions,
   createRateLimiter,
-  isAllowedLoginPassword
+  isAllowedLoginPassword,
+  verifyPassword,
+  hashPassword
 } = require('../middleware/auth');
 
 const ALLOWED_EMAIL_DOMAIN = '@iitbhilai.ac.in';
@@ -23,7 +26,16 @@ function isValidIITBhilaiEmail(email) {
   return IIT_BHILAI_EMAIL_REGEX.test(trimmed);
 }
 
-const loginRateLimiter = createRateLimiter({ windowMs: 60 * 1000, maxRequests: 30 });
+// Keyed by client IP only (never by a client-controlled header), plus a per-account
+// limiter so guessing one account's password from many IPs is also throttled.
+const loginRateLimiter = createRateLimiter({ windowMs: 60 * 1000, maxRequests: 30, keyFn: req => `ip:${req.ip}` });
+const loginAccountRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+  keyFn: req => `acct:${String(req.body?.email || '').trim().toLowerCase()}`
+});
+// Burn equivalent scrypt work for unknown accounts so response timing does not reveal which emails exist.
+const DUMMY_PASSWORD_HASH = hashPassword('fairlab-timing-equalizer');
 
 const loginSchema = z.object({
   email: z.string().trim().min(3, 'Institute email is required').max(254, 'Email is too long'),
@@ -31,7 +43,7 @@ const loginSchema = z.object({
 });
 
 // Strict IIT Bhilai institute login (@iitbhilai.ac.in ONLY) -> issues verified HS256 JWT + HttpOnly session cookie
-router.post('/login', loginRateLimiter, validateBody(loginSchema), (req, res) => {
+router.post('/login', loginRateLimiter, validateBody(loginSchema), loginAccountRateLimiter, (req, res) => {
   const email = req.body.email.trim().toLowerCase();
   const rawPassword = req.body.password;
 
@@ -51,9 +63,10 @@ router.post('/login', loginRateLimiter, validateBody(loginSchema), (req, res) =>
   `).get(email);
 
   if (!user) {
+    verifyPassword(rawPassword, DUMMY_PASSWORD_HASH);
     return res.status(401).json({
-      error: 'No registered FairLab account found for this @iitbhilai.ac.in email.',
-      code: 'ACCOUNT_NOT_FOUND'
+      error: 'Invalid email or password. Please verify your @iitbhilai.ac.in credentials.',
+      code: 'INVALID_CREDENTIALS'
     });
   }
 
@@ -67,7 +80,7 @@ router.post('/login', loginRateLimiter, validateBody(loginSchema), (req, res) =>
   // Constant-time cryptographic verification of student/faculty/admin password
   if (!isAllowedLoginPassword(rawPassword, user.password_hash)) {
     return res.status(401).json({
-      error: 'Invalid password. Please verify your @iitbhilai.ac.in credentials.',
+      error: 'Invalid email or password. Please verify your @iitbhilai.ac.in credentials.',
       code: 'INVALID_CREDENTIALS'
     });
   }
@@ -104,7 +117,7 @@ router.post('/logout', (req, res) => {
 
 // List demo personas for dev/demo role switching (strictly @iitbhilai.ac.in, disabled in production)
 router.get('/users', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!config.isDevAuthEnabled()) {
     return res.status(403).json({ error: 'Demo user directory is disabled in production.' });
   }
   const db = getDb();
@@ -127,7 +140,7 @@ router.get('/users', (req, res) => {
 
 // Get authenticated user profile details (derives identity from verified JWT / session cookie)
 router.get('/me', (req, res) => {
-  const authed = resolveAuthenticatedUser(req, process.env.NODE_ENV !== 'production' ? 'usr-student-ganesh' : null);
+  const authed = resolveAuthenticatedUser(req, config.isDevAuthEnabled() ? 'usr-student-ganesh' : null);
   if (!authed) {
     return res.status(401).json({ error: 'Authentication required' });
   }
@@ -170,7 +183,7 @@ const switchUserSchema = z.object({
 
 // Development/demo-only persona switcher (strictly disabled in NODE_ENV=production)
 router.post('/switch-user', validateBody(switchUserSchema), (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!config.isDevAuthEnabled()) {
     return res.status(403).json({
       error: 'Account switching is strictly disabled in production mode.'
     });

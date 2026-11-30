@@ -86,7 +86,11 @@ function parseCookies(cookieHeader) {
     if (idx > 0) {
       const k = pair.slice(0, idx).trim();
       const v = pair.slice(idx + 1).trim();
-      map[k] = decodeURIComponent(v);
+      try {
+        map[k] = decodeURIComponent(v);
+      } catch {
+        // Malformed percent-encoding: ignore this cookie rather than 500ing the request
+      }
     }
   });
   return map;
@@ -114,8 +118,8 @@ function hasPermission(user, perm) {
 /**
  * Authentication Resolution (Zero-Trust Identity Extraction):
  * 1. Primary path: Verified HS256 JWT from `Authorization: Bearer <token>` OR `HttpOnly` cookie `fairlab_session`.
- * 2. Dev/test compatibility ONLY (`NODE_ENV !== 'production'`): falls back to `x-user-id` for local test harnesses.
- *    In production (`NODE_ENV === 'production'`), client-supplied `x-user-id` is strictly ignored.
+ * 2. Dev/test compatibility ONLY (`NODE_ENV` explicitly `development` or `test`): falls back to `x-user-id`.
+ *    In every other mode (including an unset NODE_ENV), client-supplied `x-user-id` is ignored.
  */
 function resolveAuthenticatedUser(req, defaultUserId = null) {
   let resolvedUserId = null;
@@ -143,8 +147,8 @@ function resolveAuthenticatedUser(req, defaultUserId = null) {
     }
   }
 
-  // Strictly block client-supplied x-user-id in production
-  if (!resolvedUserId && process.env.NODE_ENV !== 'production') {
+  // Client-supplied x-user-id is honoured ONLY when NODE_ENV is explicitly development/test
+  if (!resolvedUserId && config.isDevAuthEnabled()) {
     const devHeader = req.headers['x-user-id'] || defaultUserId;
     if (devHeader && typeof devHeader === 'string' && devHeader.length <= 100) {
       resolvedUserId = devHeader;
@@ -243,12 +247,14 @@ function clearSessionCookie(res) {
 /**
  * Sliding-window per-user rate limiter keyed by verified user_id or IP.
  */
-function createRateLimiter({ windowMs = 60000, maxRequests = 60 } = {}) {
+function createRateLimiter({ windowMs = 60000, maxRequests = 60, keyFn = null } = {}) {
   const buckets = new Map();
 
   return (req, res, next) => {
-    const devHeader = process.env.NODE_ENV !== 'production' ? req.headers['x-user-id'] : null;
-    const key = (req.user && req.user.user_id) || devHeader || req.ip || 'anonymous';
+    const devHeader = config.isDevAuthEnabled() ? req.headers['x-user-id'] : null;
+    const key = keyFn
+      ? keyFn(req)
+      : ((req.user && req.user.user_id) || devHeader || req.ip || 'anonymous');
     const now = Date.now();
     const entry = buckets.get(key) || [];
     const recent = entry.filter(ts => now - ts < windowMs);
@@ -323,7 +329,9 @@ function isAllowedLoginPassword(candidatePassword, storedHash = null) {
     if (verifyPassword(candidatePassword, storedHash)) return true;
   }
 
-  // 2. Constant-time timing-safe check against recognized authorized demonstration credentials
+  // 2. Shared demonstration credentials are accepted ONLY in dev/test or explicit FAIRLAB_DEMO_MODE=1.
+  //    Never in a real deployment: they would let anyone sign in as any account (including admins).
+  if (!config.isDemoMode()) return false;
   const candBuf = Buffer.from(candidatePassword);
   for (const demoPwd of ALLOWED_DEMO_PASSWORDS) {
     const demoBuf = Buffer.from(demoPwd);
