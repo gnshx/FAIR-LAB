@@ -107,7 +107,7 @@ async function main() {
     const A = startReplica(PORT_A, BASE_URL); procs.push(A);
     check('2.1 Replica A boots on PostgreSQL (migrations + seed) and serves /health', await waitHealthy(PORT_A));
     const migs = await sql(BASE_URL, 'SELECT version FROM schema_migrations ORDER BY version');
-    check('2.2 All migrations applied in deterministic order', migs.map(m => m.version).join(',') === '0001_base,0002_hardware_integrity,0003_runtime_parity', migs.map(m => m.version).join(','));
+    check('2.2 All migrations applied in deterministic order', migs.map(m => m.version).join(',') === '0001_base,0002_hardware_integrity,0003_runtime_parity,0004_data_migrations', migs.map(m => m.version).join(','));
     const ws84 = await sql(BASE_URL, 'SELECT count(*)::int AS n FROM workstations');
     check('2.3 Seed populated 84 workstations in PostgreSQL', ws84[0].n === 84, `n=${ws84[0].n}`);
 
@@ -235,6 +235,17 @@ async function main() {
     check('10.1 Keyset poller running concurrently with the burst saw every committed outbox event', allNew.length > 0 && missed.length === 0, `events=${allNew.length} missed=${missed.length}`);
     const outboxToB = wsMsgs.filter(m => m.eventId && String(m.eventId).startsWith('evt-'));
     check('10.2 Outbox events committed via replica A reached a client on replica B', outboxToB.length > 0, `ws messages=${wsMsgs.length}`);
+    // Tailer-only delivery: an event inserted already PUBLISHED is never touched by
+    // the publisher, so only the cross-replica keyset tailer can deliver it.
+    const tailerProbe = `evt-pgrt-tailer-${Date.now()}`;
+    {
+      const c2 = new Client({ connectionString: BASE_URL }); await c2.connect();
+      await c2.query('BEGIN'); await c2.query('SELECT pg_advisory_xact_lock($1)', [0x46414952]);
+      await c2.query("INSERT INTO outbox_events (event_id, event_type, aggregate_id, payload, status) VALUES ($1, 'tailer.probe', 'probe', '{}', 'PUBLISHED')", [tailerProbe]);
+      await c2.query('COMMIT'); await c2.end();
+    }
+    await sleep(2500);
+    check('10.4 Cross-replica tailer alone delivers an event to a client on replica B', wsMsgs.some(m => m.eventId === tailerProbe), `ws messages=${wsMsgs.length}`);
     const stuck = await sql(BASE_URL, "SELECT count(*)::int n FROM outbox_events WHERE status='PENDING'");
     check('10.3 No outbox events left PENDING after publishing sweeps', stuck[0].n === 0, `pending=${stuck[0].n}`);
     ws.close();

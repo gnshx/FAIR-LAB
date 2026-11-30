@@ -89,11 +89,34 @@ app.use((err, req, res, next) => {
   next(err);
 });
 
+// Maintenance mode (FAIRLAB_MAINTENANCE=1): used during the SQLite -> PostgreSQL
+// cutover. Reads keep working; every write is refused with 503 except logins and
+// requests from explicitly allow-listed accounts (smoke-test users); the seed and
+// the writing background workers (outbox publisher, autonomous allocation) stop.
+const MAINTENANCE = process.env.FAIRLAB_MAINTENANCE === '1';
+const MAINTENANCE_ALLOW = new Set(String(process.env.FAIRLAB_MAINTENANCE_ALLOW_USERS || '').split(',').map(s => s.trim()).filter(Boolean));
+const MAINTENANCE_OPEN_PATHS = /^\/api(\/v1)?\/auth\/(login|logout)$/;
+if (MAINTENANCE) {
+  console.warn(`[FairLab] MAINTENANCE MODE: writes blocked${MAINTENANCE_ALLOW.size ? ` (allow-listed: ${[...MAINTENANCE_ALLOW].join(', ')})` : ''}; seed and writing workers disabled.`);
+  app.use((req, res, next) => {
+    const isApi = req.path.startsWith('/api');
+    const writes = !['GET', 'HEAD', 'OPTIONS'].includes(req.method) || /\/access\/sample-pass$/.test(req.path);
+    if (!isApi || !writes || MAINTENANCE_OPEN_PATHS.test(req.path)) return next();
+    const { resolveAuthenticatedUser } = require('./middleware/auth');
+    const user = resolveAuthenticatedUser(req, null);
+    if (user && MAINTENANCE_ALLOW.has(user.user_id)) return next();
+    res.setHeader('Retry-After', '300');
+    return res.status(503).json({ error: 'FairLab is temporarily in maintenance mode. Please try again shortly.', maintenance: true });
+  });
+}
+
 // Initialize Database & Seed
 const db = getDb();
-Promise.resolve()
-  .then(() => seedDatabase())
-  .catch(err => console.error('[Seed] Non-fatal seeding error:', err.message));
+if (!MAINTENANCE) {
+  Promise.resolve()
+    .then(() => seedDatabase())
+    .catch(err => console.error('[Seed] Non-fatal seeding error:', err.message));
+}
 
 // WebSocket Setup with monotonic state version to prevent stale UI updates
 // Clients never need to send data; cap inbound frames (ws default is 100 MiB) and connections.
@@ -175,6 +198,8 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
     instance: INSTANCE_ID,
+    database: db && db.dialect === 'postgres' ? 'postgresql' : 'sqlite',
+    maintenance: MAINTENANCE,
     port: Number(config.PORT),
     lab: 'IIT Bhilai L-106',
     system: 'FairLab Workstation Booking & Fairness System',
@@ -393,7 +418,7 @@ server.listen(PORT, config.HOST, () => {
   }
   console.log(`====================================================`);
   // Immediate startup recovery sweep for any PENDING outbox events committed prior to a crash/restart
-  try {
+  if (!MAINTENANCE) try {
     const recovered = publishPendingOutboxEvents(broadcast);
     if (recovered > 0) {
       console.log(`[Outbox] Recovered and published ${recovered} pending event(s) on startup.`);
@@ -405,6 +430,7 @@ server.listen(PORT, config.HOST, () => {
 
 // Transactional Outbox Publisher sweep (republishes any PENDING events after crash/commit)
 const outboxInterval = setInterval(() => {
+  if (MAINTENANCE) return; // publisher writes (claims rows); paused during maintenance
   try {
     publishPendingOutboxEvents(broadcast);
   } catch {
@@ -414,6 +440,7 @@ const outboxInterval = setInterval(() => {
 
 // Autonomous Fairness Allocation Engine daemon: automatically processes queued contested requests every 5 seconds
 const autoAllocationInterval = setInterval(async () => {
+  if (MAINTENANCE) return; // no autonomous allocations while data is being moved
   try {
     await autoProcessQueues({ broadcast });
   } catch {
@@ -423,11 +450,16 @@ const autoAllocationInterval = setInterval(async () => {
 
 // Cross-Replica Event Tailer: propagates newly committed outbox events across replicas every 1s
 let outboxTailCursor = getLatestOutboxRowId();
+let lastTailWarnAt = 0;
 const crossReplicaTailInterval = setInterval(() => {
   try {
     outboxTailCursor = tailOutboxEventsSince(outboxTailCursor, broadcast);
-  } catch {
-    // non-fatal cross-replica sync
+  } catch (err) {
+    // Non-fatal, but never silent: a broken tailer means other replicas' clients go stale.
+    if (Date.now() - lastTailWarnAt > 60000) {
+      lastTailWarnAt = Date.now();
+      console.warn('[OutboxTailer] cross-replica tail failed:', err.message);
+    }
   }
 }, 1000);
 

@@ -1457,8 +1457,12 @@ function outboxCursorColumn(db) {
 function getLatestOutboxRowId() {
   const db = getDb();
   const col = outboxCursorColumn(db);
-  const row = db.prepare(`SELECT COALESCE(MAX(${col}), 0) AS maxId FROM outbox_events`).get();
-  return row ? Number(row.maxId) : 0;
+  // snake_case alias: PostgreSQL folds unquoted identifiers to lower case, so a
+  // camelCase alias (maxId) came back as "maxid" and the cursor became NaN.
+  const row = db.prepare(`SELECT COALESCE(MAX(${col}), 0) AS max_id FROM outbox_events`).get();
+  const max = row ? Number(row.max_id) : 0;
+  if (!Number.isFinite(max)) throw new Error('Outbox cursor query returned a non-numeric value');
+  return max;
 }
 
 /**
