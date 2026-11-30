@@ -1,4 +1,5 @@
 const express = require('express');
+const config = require('../config');
 const router = express.Router();
 const { validateBody, z } = require('../middleware/validation');
 const { resolveAuthenticatedUser, requireUser, requireAdmin } = require('../middleware/auth');
@@ -16,7 +17,7 @@ const { getTodayDateString } = require('../db/seed');
 function resolveBookingUser(req, fallbackDevId = null) {
   return resolveAuthenticatedUser(
     req,
-    process.env.NODE_ENV !== 'production' ? fallbackDevId : null
+    config.isDevAuthEnabled() ? fallbackDevId : null
   );
 }
 
@@ -25,7 +26,7 @@ function requireAllocateAuth(req, res, next) {
     req.headers.authorization ||
     req.headers.cookie ||
     req.headers['x-user-id'] ||
-    process.env.NODE_ENV === 'production'
+    !config.isDevAuthEnabled()
   ) {
     return requireAdmin(req, res, next);
   }
@@ -39,8 +40,8 @@ const bookingRequestSchema = z.object({
   endTime: z.string().optional().nullable(),
   preferredMachineId: z.string().optional().nullable(),
   preferredWorkstations: z.array(z.string()).max(3).optional().nullable(),
-  computePurpose: z.string().min(3, 'Purpose must be at least 3 characters').default('Academic Lab Work'),
-  researchField: z.string().min(2, 'Domain or course is required').default('Computer Science'),
+  computePurpose: z.string().min(3, 'Purpose must be at least 3 characters').max(300).default('Academic Lab Work'),
+  researchField: z.string().min(2, 'Domain or course is required').max(100).default('Computer Science'),
   idempotencyKey: z.string().max(128).optional().nullable(),
   allocationMode: z.enum(['AUTO', 'IMMEDIATE', 'SCHEDULED']).optional()
 });
@@ -229,7 +230,7 @@ router.get('/me', (req, res, next) => {
 
 // Cancel a confirmed booking
 const cancelSchema = z.object({
-  reason: z.string().optional()
+  reason: z.string().max(500).optional()
 });
 
 router.post('/:id/cancel', requireUser, validateBody(cancelSchema), (req, res) => {
@@ -250,10 +251,25 @@ router.post('/:id/cancel', requireUser, validateBody(cancelSchema), (req, res) =
 });
 
 // Get queue for slot
+const QUEUE_PRIVATE_FIELDS = [
+  'user_id', 'student_name', 'roll_no', 'department', 'avatar_url', 'idempotency_key',
+  'compute_purpose', 'research_field', 'current_score', 'booking_count', 'total_hours_used',
+  'high_demand_count', 'high_demand_hours'
+];
+
+// Queue contents identify students; admins see everything, others only their own rows in full.
 router.get('/queue/:slotId', (req, res) => {
   try {
+    const viewer = resolveBookingUser(req);
+    if (!viewer) return res.status(401).json({ error: 'Authentication required' });
     const queue = getQueueForSlot(req.params.slotId, req.query.date || null);
-    res.json(queue);
+    if (viewer.role === 'admin') return res.json(queue);
+    res.json(queue.map(row => {
+      if (row.user_id === viewer.user_id) return { ...row, is_mine: true };
+      const redacted = { ...row, is_mine: false };
+      for (const field of QUEUE_PRIVATE_FIELDS) delete redacted[field];
+      return redacted;
+    }));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

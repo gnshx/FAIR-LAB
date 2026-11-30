@@ -1,4 +1,5 @@
 const express = require('express');
+const config = require('../config');
 const router = express.Router();
 const { getDb } = require('../db/database');
 const { generateAccessPass } = require('../services/passService');
@@ -26,12 +27,12 @@ router.post('/verify', validateBody(verifySchema), (req, res) => {
 
 const checkInSchema = z.object({
   passId: z.string().min(1, 'passId is required'),
-  notes: z.string().optional()
+  notes: z.string().max(500).optional()
 });
 
 // Resolve operator with dev fallback ONLY when no header/JWT provided in non-prod (preserves legacy E2E test compat while rejecting students with 403)
 function resolveGateOperator(req, res, next) {
-  if (req.headers.authorization || req.headers.cookie || req.headers['x-user-id'] || process.env.NODE_ENV === 'production') {
+  if (req.headers.authorization || req.headers.cookie || req.headers['x-user-id'] || !config.isDevAuthEnabled()) {
     return requireAccessOperator(req, res, next);
   }
   const fallback = resolveAuthenticatedUser(req, 'usr-watchman-ram');
@@ -61,7 +62,7 @@ router.post('/check-in', resolveGateOperator, validateBody(checkInSchema), (req,
 
 const checkOutSchema = z.object({
   bookingId: z.string().min(1, 'bookingId is required'),
-  notes: z.string().optional()
+  notes: z.string().max(500).optional()
 });
 
 // Check-out action (closes session, deducts fairness points; requires Admin with ACCESS_OPERATOR permission)
@@ -85,6 +86,10 @@ router.post('/check-out', resolveGateOperator, validateBody(checkOutSchema), (re
 
 // Sample / active pass for demo turnstile verification testing
 router.get('/sample-pass', async (req, res) => {
+  // Mints/returns a real student's valid pass token: demo tooling only.
+  if (!config.isDemoMode()) {
+    return res.status(404).json({ error: 'Sample passes are only available in demo mode' });
+  }
   try {
     const db = getDb();
     // 1. Try to find the latest VALID access pass that has not expired

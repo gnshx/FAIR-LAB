@@ -505,8 +505,12 @@ router.post('/override', requireAdmin, validateBody(overrideSchema), async (req,
     if (!user || !slot || !machine) {
       return res.status(400).json({ error: 'Invalid user, slot, or workstation identifier' });
     }
+    if (!activeSem) {
+      return res.status(409).json({ error: 'No active semester; cannot create an override booking' });
+    }
 
-    const bookingId = `L106-OVERRIDE-${String(Date.now()).slice(-5)}`;
+    // Unique id: the old Date.now().slice(-5) collided for overrides in the same 100s window
+    const bookingId = `L106-OVERRIDE-${Date.now()}-${require('crypto').randomBytes(3).toString('hex')}`;
 
     const tx = db.transaction(() => {
       db.prepare(`
@@ -522,10 +526,11 @@ router.post('/override', requireAdmin, validateBody(overrideSchema), async (req,
 
       db.prepare(`
         INSERT INTO audit_logs (log_id, actor_id, actor_name, role, action, target_type, target_id, details)
-        VALUES (?, ?, 'Dr. A. K. Sharma', 'admin', 'ADMIN_OVERRIDE_BOOKING', 'bookings', ?, ?)
+        VALUES (?, ?, ?, 'admin', 'ADMIN_OVERRIDE_BOOKING', 'bookings', ?, ?)
       `).run(
         `audit-${Date.now()}-${Math.floor(Math.random() * 10000000)}`,
         actorId,
+        req.user.name || actorId,
         bookingId,
         `Emergency override granted to ${user.name} (${user.roll_no}) on ${machine.machine_id} (${bookingDate}). Reason: ${req.body.reason}`
       );

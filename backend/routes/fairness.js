@@ -1,4 +1,5 @@
 const express = require('express');
+const config = require('../config');
 const router = express.Router();
 const { getDb } = require('../db/database');
 const { resolveAuthenticatedUser, requireUser, requireAdmin } = require('../middleware/auth');
@@ -7,7 +8,7 @@ const { checkDailyBookingLimit, getFairnessLeaderboard } = require('../services/
 const { getTodayDateString } = require('../db/seed');
 
 router.get('/me', (req, res) => {
-  const authed = resolveAuthenticatedUser(req, process.env.NODE_ENV !== 'production' ? 'usr-student-ganesh' : null);
+  const authed = resolveAuthenticatedUser(req, config.isDevAuthEnabled() ? 'usr-student-ganesh' : null);
   if (!authed) return res.status(401).json({ error: 'Authentication required' });
   const userId = authed.user_id;
   const date = req.query.date || getTodayDateString();
@@ -99,7 +100,7 @@ router.get('/leaderboard', requireUser, (req, res) => {
 
 // Allocation & score history for current user
 router.get('/history', (req, res) => {
-  const authed = resolveAuthenticatedUser(req, process.env.NODE_ENV !== 'production' ? 'usr-student-ganesh' : null);
+  const authed = resolveAuthenticatedUser(req, config.isDevAuthEnabled() ? 'usr-student-ganesh' : null);
   if (!authed) return res.status(401).json({ error: 'Authentication required' });
   const userId = authed.user_id;
   const db = getDb();
@@ -139,9 +140,10 @@ router.get('/compare-policies', (req, res) => {
 
 router.get('/simulation', (req, res) => {
   try {
-    const iterations = parseInt(req.query.iterations, 10) || 150;
-    const poolSize = parseInt(req.query.poolSize, 10) || 60;
-    const slots = parseInt(req.query.slots, 10) || 10;
+    // Clamp like /compare-policies: unbounded values let one anonymous GET block the event loop for minutes.
+    const iterations = Math.min(500, Math.max(1, parseInt(req.query.iterations, 10) || 150));
+    const poolSize = Math.min(200, Math.max(10, parseInt(req.query.poolSize, 10) || 60));
+    const slots = Math.min(84, Math.max(1, parseInt(req.query.slots, 10) || 10));
     const seed = parseInt(req.query.seed, 10) || 1337;
     const workload = req.query.workload || 'BOT_LATENCY_SKEW';
     const simResult = runMonteCarloSimulation(iterations, poolSize, slots, seed, workload);

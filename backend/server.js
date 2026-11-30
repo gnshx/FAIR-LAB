@@ -37,6 +37,18 @@ const incidentRoutes = require('./routes/incidents');
 const app = express();
 const server = http.createServer(app);
 
+// Only trust X-Forwarded-For when explicitly deployed behind a known reverse proxy
+// (e.g. TRUST_PROXY=1 or "loopback"); otherwise clients could spoof their IP to dodge rate limits.
+if (process.env.TRUST_PROXY) {
+  const tp = process.env.TRUST_PROXY;
+  app.set('trust proxy', /^\d+$/.test(tp) ? Number(tp) : tp);
+}
+app.disable('x-powered-by');
+
+if (config.isDevAuthEnabled()) {
+  console.warn('[FairLab] WARNING: NODE_ENV=' + process.env.NODE_ENV + ' enables x-user-id impersonation and demo logins. Never expose this instance to a network.');
+}
+
 const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
   : null;
@@ -47,12 +59,21 @@ app.use(cors({
     if (allowedOrigins) {
       return callback(null, allowedOrigins.includes(origin));
     }
-    return callback(null, process.env.NODE_ENV !== 'production');
+    // Without an explicit allowlist, reflect arbitrary origins only for local dev/test
+    return callback(null, config.isDevAuthEnabled());
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id', 'idempotency-key']
 }));
+
+// Baseline browser hardening headers for API responses and the static SPA
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
 
 // Cap JSON body size to prevent DoS / oversized payload crashes
 app.use(express.json({ limit: '64kb' }));
@@ -70,14 +91,23 @@ app.use((err, req, res, next) => {
 
 // Initialize Database & Seed
 const db = getDb();
-seedDatabase();
+Promise.resolve()
+  .then(() => seedDatabase())
+  .catch(err => console.error('[Seed] Non-fatal seeding error:', err.message));
 
 // WebSocket Setup with monotonic state version to prevent stale UI updates
-const wss = new WebSocketServer({ server });
+// Clients never need to send data; cap inbound frames (ws default is 100 MiB) and connections.
+const MAX_WS_CLIENTS = Number(process.env.MAX_WS_CLIENTS) || 1000;
+const wss = new WebSocketServer({ server, maxPayload: 4 * 1024 });
 const clients = new Set();
 
 wss.on('connection', (ws) => {
+  if (clients.size >= MAX_WS_CLIENTS) {
+    ws.close(1013, 'Server busy');
+    return;
+  }
   clients.add(ws);
+  ws.on('error', () => clients.delete(ws));
   ws.send(JSON.stringify({
     type: 'CONNECTED',
     version: getStateVersion(),
@@ -91,7 +121,24 @@ wss.on('connection', (ws) => {
 
 const recentlyEmittedEventIds = new Set();
 
+// The socket is unauthenticated and used only as a "refresh now" signal, so never
+// push student identity or fairness-score details through it.
+const BROADCAST_PRIVATE_KEYS = new Set([
+  'studentName', 'student_name', 'rollNo', 'roll_no', 'userId', 'user_id', 'name', 'email',
+  'scoreBefore', 'scoreAfter', 'deduction', 'totalCompletedBookings', 'totalHoursUsed',
+  'highDemandCount', 'highDemandHours', 'signedToken', 'signed_token', 'token', 'passId'
+]);
+function scrubBroadcastPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+  const out = {};
+  for (const [k, v] of Object.entries(payload)) {
+    if (!BROADCAST_PRIVATE_KEYS.has(k)) out[k] = v;
+  }
+  return out;
+}
+
 function broadcast(type, payload, meta = {}) {
+  payload = scrubBroadcastPayload(payload);
   const eventId = meta.eventId || (payload && payload.eventId) || null;
   if (eventId) {
     if (recentlyEmittedEventIds.has(eventId)) return; // Avoid re-emitting on originating replica during cross-replica tail
@@ -326,9 +373,12 @@ if (fs.existsSync(frontendDist)) {
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error('[FairLab Error]', err.stack);
-  res.status(err.statusCode || 500).json({
-    error: 'Internal Server Error',
-    message: err.message
+  const status = err.statusCode || err.status || 500;
+  // Don't leak internal error text (SQL, stack-derived messages) for server faults outside dev.
+  const expose = status < 500 || config.isDevAuthEnabled();
+  res.status(status).json({
+    error: status < 500 ? (err.message || 'Bad Request') : 'Internal Server Error',
+    message: expose ? err.message : undefined
   });
 });
 
