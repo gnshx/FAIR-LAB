@@ -2,14 +2,28 @@ const Database = require('better-sqlite3');
 const config = require('../config');
 
 let db = null;
+let pgDb = null;
+
+function isPostgresConfigured() {
+  return process.env.DB_DIALECT === 'postgres' ||
+    /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '');
+}
 
 function getDb() {
-  const isPostgres = process.env.DB_DIALECT === 'postgres' ||
-    /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '');
-
-  if (isPostgres) {
-    const { getDb: getUnifiedDb } = require('./index');
-    return getUnifiedDb();
+  if (isPostgresConfigured()) {
+    // PostgreSQL is the live database: the synchronous driver keeps the app's
+    // better-sqlite3-style call sites and transaction semantics intact.
+    if (!pgDb) {
+      const { PgSyncDatabase } = require('./pgSync');
+      const { runMigrations } = require('./migrate');
+      const candidate = new PgSyncDatabase({
+        connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/fairlab_db'
+      });
+      // Explicit startup contract: schema must be fully migrated or we refuse to run.
+      runMigrations(candidate, { log: msg => console.log(msg) });
+      pgDb = candidate;
+    }
+    return pgDb;
   }
 
   if (!db) {
@@ -611,5 +625,6 @@ function initializeSchema(database) {
 
 module.exports = {
   getDb,
-  initializeSchema
+  initializeSchema,
+  isPostgresConfigured
 };
