@@ -29,13 +29,25 @@ function step(name, ok, detail = '') {
   console.log(`${ok ? '  PASS' : '  FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
   return Boolean(ok);
 }
-async function call(base, method, p, body, token) {
-  const res = await fetch(base + p, {
-    method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000)
-  }).catch(e => ({ status: 0, json: async () => ({ error: e.message }) }));
-  let json = null; try { json = await res.json(); } catch { /* empty */ }
-  return { status: res.status, body: json || {} };
+// node:http, not fetch(): fetch refuses "bad ports" such as 6000 (X11), which is
+// exactly the second production replica's port.
+function call(base, method, p, body, token) {
+  const url = new URL(base + p);
+  const data = body ? JSON.stringify(body) : null;
+  return new Promise(resolve => {
+    const req = (url.protocol === 'https:' ? require('https') : require('http')).request(url, {
+      method, timeout: 20000,
+      headers: { 'content-type': 'application/json', ...(data ? { 'content-length': Buffer.byteLength(data) } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}) }
+    }, res => {
+      let s = ''; res.on('data', d => { s += d; });
+      res.on('end', () => { let json = {}; try { json = JSON.parse(s); } catch { /* empty */ } resolve({ status: res.statusCode, body: json }); });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', e => resolve({ status: 0, body: { error: e.message } }));
+    if (data) req.write(data);
+    req.end();
+  });
 }
 
 async function main() {
