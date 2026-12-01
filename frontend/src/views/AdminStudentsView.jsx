@@ -72,21 +72,20 @@ export default function AdminStudentsView() {
   const getStatusPill = (st) => {
     const score = Number(st.current_score ?? 100);
     const count = Number(st.booking_count ?? 0);
-    if (score <= 10) return { label: 'At floor', cls: 'bg-[#FEE2E2] text-[#DC2626]' };
-    if (score <= 50) return { label: 'Low priority', cls: 'bg-[#FEF3C7] text-[#B45309]' };
-    if (count === 0) return { label: 'No allocation', cls: 'bg-[#FEF9C3] text-[#A16207]' };
-    return { label: 'Active', cls: 'bg-[#DCFCE7] text-[#15803D]' };
+    if (score <= 10) return { label: 'At floor', cls: 'bg-bad-soft text-bad' };
+    if (score <= 50) return { label: 'Low priority', cls: 'bg-warn-soft text-warn' };
+    if (count === 0) return { label: 'No allocation', cls: 'bg-warn-soft text-warn' };
+    return { label: 'Active', cls: 'bg-ok-soft text-ok' };
   };
 
   return (
     <div className="flex flex-col w-full gap-5">
-      {/* Header Row (Exact 10_admin_students.png) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+          <h1 className="text-[26px] font-bold tracking-tight text-ink leading-tight">
             Students
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1">
+          <p className="text-[13px] text-ink-3 mt-1">
             Booking and fairness history per student
           </p>
         </div>
@@ -94,7 +93,7 @@ export default function AdminStudentsView() {
         <button
           type="button"
           onClick={handleExportCsv}
-          className="h-9 px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-semibold text-[#0F172A] transition-colors self-start sm:self-auto"
+          className="h-9 px-4 rounded-xl bg-white hover:bg-sunk border border-line text-xs font-semibold text-ink transition-colors self-start sm:self-auto"
         >
           Export CSV
         </button>
@@ -107,7 +106,8 @@ export default function AdminStudentsView() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name or roll number"
-          className="h-9 px-3.5 rounded-xl bg-white border border-[#E5E7EB] text-xs text-[#0F172A] outline-none focus:border-[#4F46E5] w-64 placeholder:text-[#94A3B8]"
+          aria-label="Search students"
+          className="h-9 px-3.5 rounded-xl bg-white border border-line text-xs text-ink outline-none focus:border-accent w-64 placeholder:text-ink-4"
         />
         {[
           { id: 'ALL', label: 'All' },
@@ -120,8 +120,8 @@ export default function AdminStudentsView() {
             onClick={() => setFilter(tab.id)}
             className={`h-8 px-4 rounded-full text-xs font-semibold transition-colors ${
               filter === tab.id
-                ? 'bg-[#4F46E5] text-white'
-                : 'bg-white border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A]'
+                ? 'bg-accent text-white'
+                : 'bg-white border border-line text-ink-2 hover:text-ink'
             }`}
           >
             {tab.label}
@@ -131,25 +131,25 @@ export default function AdminStudentsView() {
 
       {/* Students Table */}
       <section className="fl-card overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#F1F5F9]">
-          <h2 className="text-[14px] font-bold text-[#0F172A]">Students</h2>
-          <p className="text-xs text-[#64748B] mt-0.5">Sorted by priority</p>
+        <div className="px-6 py-4 border-b border-sunk">
+          <h2 className="text-[14px] font-bold text-ink">Students</h2>
+          <p className="text-xs text-ink-3 mt-0.5">Sorted by priority</p>
         </div>
 
         {loading ? (
           <div className="p-6 space-y-3">
             {[1, 2, 3, 4].map(i => (
-              <div key={i} className="h-11 rounded-xl bg-[#F1F5F9] animate-pulse" />
+              <div key={i} className="h-11 rounded-xl bg-sunk animate-pulse" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-12 text-center text-xs text-[#64748B]">
+          <div className="py-12 text-center text-xs text-ink-3">
             No students match the current filter.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="text-[11px] font-medium text-[#94A3B8] border-b border-[#F1F5F9]">
+              <thead className="text-[12px] font-medium text-ink-4 border-b border-sunk">
                 <tr>
                   <th className="py-3 px-6 font-medium">Student</th>
                   <th className="py-3 px-4 font-medium">Roll no.</th>
@@ -161,20 +161,20 @@ export default function AdminStudentsView() {
                   <th className="py-3 px-6 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+              <tbody className="divide-y divide-sunk tabular-nums">
                 {filtered.map(st => {
                   const pill = getStatusPill(st);
                   return (
-                    <tr key={st.user_id} className="hover:bg-[#F8FAFC]">
-                      <td className="py-4 px-6 font-semibold text-[#0F172A]">{st.name}</td>
-                      <td className="py-4 px-4 text-[#475569] font-mono">{st.roll_no}</td>
-                      <td className="py-4 px-4 font-bold text-[#0F172A] font-mono">{st.current_score}</td>
-                      <td className="py-4 px-4 text-[#475569] font-mono">{st.total_hours_used ?? 0}h</td>
-                      <td className="py-4 px-4 text-[#475569] font-mono">{st.high_demand_hours ?? 0}h</td>
-                      <td className="py-4 px-4 text-[#475569] font-mono">{st.booking_count ?? 0}</td>
-                      <td className="py-4 px-4 text-[#475569] font-mono">{st.penalty_points ?? 0} pts</td>
+                    <tr key={st.user_id} className="hover:bg-sunk">
+                      <td className="py-4 px-6 font-semibold text-ink">{st.name}</td>
+                      <td className="py-4 px-4 text-ink-2 font-mono">{st.roll_no}</td>
+                      <td className="py-4 px-4 font-bold text-ink font-mono">{st.current_score}</td>
+                      <td className="py-4 px-4 text-ink-2 font-mono">{st.total_hours_used ?? 0}h</td>
+                      <td className="py-4 px-4 text-ink-2 font-mono">{st.high_demand_hours ?? 0}h</td>
+                      <td className="py-4 px-4 text-ink-2 font-mono">{st.booking_count ?? 0}</td>
+                      <td className="py-4 px-4 text-ink-2 font-mono">{st.penalty_points ?? 0} pts</td>
                       <td className="py-4 px-6">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${pill.cls}`}>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${pill.cls}`}>
                           {pill.label}
                         </span>
                       </td>

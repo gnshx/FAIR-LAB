@@ -207,6 +207,7 @@ app.get('/health', (req, res) => {
     instance: INSTANCE_ID,
     database: db && db.dialect === 'postgres' ? 'postgresql' : 'sqlite',
     maintenance: MAINTENANCE,
+    demoMode: config.isDemoMode(),
     port: Number(config.PORT),
     lab: 'IIT Bhilai L-106',
     system: 'FairLab Workstation Booking & Fairness System',

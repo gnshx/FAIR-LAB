@@ -131,17 +131,16 @@ export default function AdminSettingsView() {
   };
 
   const fieldCls =
-    'w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] outline-none focus:bg-white focus:border-[#4F46E5] tabular-nums';
+    'w-full h-10 px-3.5 rounded-xl bg-sunk border border-line text-xs font-medium text-ink outline-none focus:bg-white focus:border-accent tabular-nums';
 
   return (
     <form onSubmit={handleSave} className="flex flex-col w-full gap-6">
-      {/* Header Row (Exact 13_admin_settings.png) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+          <h1 className="text-[26px] font-bold tracking-tight text-ink leading-tight">
             Policy settings
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1">
+          <p className="text-[13px] text-ink-3 mt-1">
             Configure fairness and booking rules. Changes are audited.
           </p>
         </div>
@@ -151,21 +150,21 @@ export default function AdminSettingsView() {
             type="button"
             onClick={handleNoShowSweep}
             disabled={sweeping}
-            className="h-10 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-semibold text-[#334155]"
+            className="h-10 px-3.5 rounded-xl bg-white hover:bg-sunk border border-line text-xs font-semibold text-ink-2"
           >
             {sweeping ? 'Checking...' : 'No-show sweep'}
           </button>
           <button
             type="button"
             onClick={() => setShowReset(true)}
-            className="h-10 px-3.5 rounded-xl bg-[#FEE2E2] hover:bg-[#FECACA] text-[#DC2626] text-xs font-semibold"
+            className="h-10 px-3.5 rounded-xl bg-bad-soft hover:bg-bad-line text-bad text-xs font-semibold"
           >
             Semester reset
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="h-10 px-5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white font-semibold text-xs shadow-brand transition-colors"
+            className="h-10 px-5 rounded-xl bg-accent hover:bg-accent-strong disabled:opacity-50 text-white font-semibold text-xs shadow-brand transition-colors"
           >
             {saving ? 'Saving...' : 'Save changes'}
           </button>
@@ -173,7 +172,7 @@ export default function AdminSettingsView() {
       </div>
 
       {!isAdmin && (
-        <div className="px-4 py-3 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-xs text-[#92400E]">
+        <div className="px-4 py-3 rounded-xl bg-warn-soft border border-warn-line text-xs text-warn">
           Read-only preview: switch to <strong>Dr. A. K. Sharma (Admin)</strong> in the bottom-left account menu to persist changes.
         </div>
       )}
@@ -182,8 +181,8 @@ export default function AdminSettingsView() {
         <div
           className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between ${
             banner.type === 'success'
-              ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D]'
-              : 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]'
+              ? 'bg-ok-soft border-ok-line text-ok'
+              : 'bg-bad-soft border-bad-line text-bad'
           }`}
         >
           <span>{banner.text}</span>
@@ -193,19 +192,18 @@ export default function AdminSettingsView() {
         </div>
       )}
 
-      {/* Exact 2-Column Settings Cards (13_admin_settings.png) */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
         {/* Left: Fairness Policy */}
         <section className="fl-card p-6">
-          <h2 className="text-[14px] font-bold text-[#0F172A]">Fairness policy</h2>
-          <p className="text-xs font-mono text-[#64748B] mt-0.5">
+          <h2 className="text-[14px] font-bold text-ink">Fairness policy</h2>
+          <p className="text-xs font-mono text-ink-3 mt-0.5">
             P = max(floor, base − a·T − b·H)
           </p>
 
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Base priority</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Base priority</label>
+              <input aria-label="Base priority"
                 type="number"
                 value={policy.base_score}
                 onChange={(e) => setPolicy({ ...policy, base_score: parseInt(e.target.value, 10) || 100 })}
@@ -214,8 +212,8 @@ export default function AdminSettingsView() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Minimum floor</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Minimum floor</label>
+              <input aria-label="Minimum floor"
                 type="number"
                 value={policy.min_priority_floor}
                 onChange={(e) => setPolicy({ ...policy, min_priority_floor: parseInt(e.target.value, 10) || 10 })}
@@ -224,8 +222,8 @@ export default function AdminSettingsView() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Penalty per hour (a)</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Penalty per hour (a)</label>
+              <input aria-label="Penalty per hour (a)"
                 type="number"
                 step="0.5"
                 value={policy.deduction_per_hour}
@@ -235,8 +233,8 @@ export default function AdminSettingsView() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">High-demand surcharge (b)</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1.5">High-demand surcharge (b)</label>
+              <input aria-label="High-demand surcharge (b)"
                 type="number"
                 step="0.5"
                 value={policy.high_demand_deduction_per_hour}
@@ -246,8 +244,8 @@ export default function AdminSettingsView() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">High-demand threshold D ≥</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1.5">High-demand threshold D ≥</label>
+              <input aria-label="High-demand threshold D ≥"
                 type="number"
                 step="0.1"
                 value={policy.high_demand_threshold}
@@ -257,8 +255,8 @@ export default function AdminSettingsView() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">No-show penalty (pts)</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1.5">No-show penalty (pts)</label>
+              <input aria-label="No-show penalty (pts)"
                 type="number"
                 value={policy.no_show_penalty}
                 onChange={(e) => setPolicy({ ...policy, no_show_penalty: Number.isFinite(parseInt(e.target.value, 10)) ? parseInt(e.target.value, 10) : 0 })}
@@ -271,13 +269,13 @@ export default function AdminSettingsView() {
         {/* Right: Booking Policy */}
         <section className="fl-card p-6 flex flex-col justify-between">
           <div>
-            <h2 className="text-[14px] font-bold text-[#0F172A]">Booking policy</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">Limits applied to student requests</p>
+            <h2 className="text-[14px] font-bold text-ink">Booking policy</h2>
+            <p className="text-xs text-ink-3 mt-0.5">Limits applied to student requests</p>
 
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Lab open time</label>
-                <input
+                <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Lab open time</label>
+                <input aria-label="Lab open time"
                   type="time"
                   value={policy.lab_open_time || '09:00'}
                   onChange={(e) => setPolicy({ ...policy, lab_open_time: e.target.value })}
@@ -286,8 +284,8 @@ export default function AdminSettingsView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Lab close time</label>
-                <input
+                <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Lab close time</label>
+                <input aria-label="Lab close time"
                   type="time"
                   value={policy.lab_close_time || '18:00'}
                   onChange={(e) => setPolicy({ ...policy, lab_close_time: e.target.value })}
@@ -296,8 +294,8 @@ export default function AdminSettingsView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Max daily hours / student</label>
-                <input
+                <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Max daily hours / student</label>
+                <input aria-label="Max daily hours / student"
                   type="number"
                   step="0.5"
                   value={policy.max_daily_hours}
@@ -307,8 +305,8 @@ export default function AdminSettingsView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Cancellation cutoff (hours)</label>
-                <input
+                <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Cancellation cutoff (hours)</label>
+                <input aria-label="Cancellation cutoff (hours)"
                   type="number"
                   value={policy.cancellation_window_hours}
                   onChange={(e) => setPolicy({ ...policy, cancellation_window_hours: parseInt(e.target.value, 10) || 2 })}
@@ -317,8 +315,8 @@ export default function AdminSettingsView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Check-in grace period (min)</label>
-                <input
+                <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Check-in grace period (min)</label>
+                <input aria-label="Check-in grace period (min)"
                   type="number"
                   value={policy.grace_period_minutes}
                   onChange={(e) => setPolicy({ ...policy, grace_period_minutes: parseInt(e.target.value, 10) || 15 })}
@@ -327,8 +325,8 @@ export default function AdminSettingsView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Max single booking (min)</label>
-                <input
+                <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Max single booking (min)</label>
+                <input aria-label="Max single booking (min)"
                   type="number"
                   min={30}
                   max={120}
@@ -341,12 +339,12 @@ export default function AdminSettingsView() {
             </div>
           </div>
 
-          <div className="mt-8 pt-5 border-t border-[#F1F5F9] flex items-center justify-between gap-3">
+          <div className="mt-8 pt-5 border-t border-sunk flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold text-[#0F172A]">Block overlapping bookings per student</div>
-              <div className="text-[11px] text-[#94A3B8] mt-0.5">Enforced at database level via half-open interval constraints</div>
+              <div className="text-xs font-semibold text-ink">Block overlapping bookings per student</div>
+              <div className="text-[12px] text-ink-4 mt-0.5">Enforced at database level via half-open interval constraints</div>
             </div>
-            <div className="w-10 h-5 rounded-full bg-[#4F46E5] p-0.5 flex items-center justify-end shrink-0">
+            <div className="w-10 h-5 rounded-full bg-accent p-0.5 flex items-center justify-end shrink-0">
               <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
             </div>
           </div>
@@ -355,15 +353,15 @@ export default function AdminSettingsView() {
 
       {/* Semester Reset Modal */}
       {showReset && (
-        <div className="fixed inset-0 z-50 bg-[#0B1120]/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#E5E7EB] p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-bold text-[#0F172A]">Confirm semester reset</h3>
-            <p className="text-xs text-[#64748B] leading-relaxed">
+        <div className="fixed inset-0 z-50 bg-night/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-line p-6 space-y-4 shadow-xl">
+            <h3 className="text-base font-bold text-ink">Confirm semester reset</h3>
+            <p className="text-xs text-ink-3 leading-relaxed">
               Archives the active term and resets all students to <strong>{policy.base_score} points</strong> and 0 used hours. Historical records remain untouched.
             </p>
             <div>
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">New semester name</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1.5">New semester name</label>
+              <input aria-label="New semester name"
                 type="text"
                 value={newSemName}
                 onChange={(e) => setNewSemName(e.target.value)}
@@ -374,7 +372,7 @@ export default function AdminSettingsView() {
               <button
                 type="button"
                 onClick={() => setShowReset(false)}
-                className="h-9 px-4 rounded-xl bg-white border border-[#E5E7EB] text-xs font-semibold text-[#475569]"
+                className="h-9 px-4 rounded-xl bg-white border border-line text-xs font-semibold text-ink-2"
               >
                 Cancel
               </button>
@@ -382,7 +380,7 @@ export default function AdminSettingsView() {
                 type="button"
                 onClick={handleSemesterReset}
                 disabled={resetting}
-                className="h-9 px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold"
+                className="h-9 px-4 rounded-xl bg-bad hover:bg-bad text-white text-xs font-semibold"
               >
                 {resetting ? 'Resetting...' : 'Execute reset'}
               </button>

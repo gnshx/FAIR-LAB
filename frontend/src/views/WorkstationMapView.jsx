@@ -324,16 +324,21 @@ export default function WorkstationMapView({ onNavigateToPass }) {
     const st = (ws.slot_status || ws.status || 'AVAILABLE').toUpperCase();
     const numStr = String(ws.seat_num || 1).padStart(2, '0');
 
-    let tileStyle = 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D] hover:border-[#4ADE80] cursor-pointer';
+    // Seat keys: free = white, your pick = teal, requested = dashed amber, taken = solid ink,
+    // out of service = hatched. State is carried by fill and outline, not by red/green alone.
+    let tileStyle = 'bg-surface border-line-strong border-b-[3px] text-ink hover:border-accent hover:bg-accent-soft cursor-pointer';
+    let tileBg;
     if (isSelected) {
-      tileStyle = 'bg-[#4F46E5] border-[#4338CA] text-white cursor-pointer shadow-sm z-10';
+      tileStyle = 'bg-accent border-accent-strong border-b-[3px] text-white cursor-pointer z-10';
     } else if (st === 'BOOKED') {
-      tileStyle = 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]/80 cursor-not-allowed';
+      tileStyle = 'bg-ink/85 border-ink border-b-[3px] text-surface/60 cursor-not-allowed';
     } else if (st === 'PENDING') {
-      tileStyle = 'bg-[#FEF3C7] border-[#FDE68A] text-[#B45309] hover:border-[#FBBF24] cursor-pointer';
+      tileStyle = 'bg-warn-soft border-warn-strong border-dashed text-warn hover:bg-warn-soft/70 cursor-pointer';
     } else if (st === 'MAINTENANCE' || st === 'OFFLINE') {
-      tileStyle = 'bg-[#F1F5F9] border-[#E2E8F0] text-[#94A3B8] cursor-not-allowed';
+      tileStyle = 'border-line text-ink-4 cursor-not-allowed';
+      tileBg = { backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--sunk)) 0 4px, rgb(var(--surface)) 4px 8px)' };
     }
+    const stateWord = isSelected ? `your choice ${rankIndex + 1}` : ({ BOOKED: 'taken', PENDING: 'requested', MAINTENANCE: 'out of service', OFFLINE: 'out of service' }[st] || 'free');
 
     return (
       <div
@@ -347,12 +352,16 @@ export default function WorkstationMapView({ onNavigateToPass }) {
             toggleSelectSeat(ws);
           }
         }}
-        title={`${ws.display_label || ws.machine_id} · ${st}`}
-        className={`relative overflow-visible h-8 sm:h-9 rounded-lg border text-[11px] sm:text-xs font-semibold tabular-nums select-none transition-all flex items-center justify-center ${tileStyle}`}
+        title={`${ws.display_label || ws.machine_id}: ${stateWord}`}
+        aria-label={`${ws.display_label || ws.machine_id}, ${stateWord}`}
+        aria-pressed={isSelected}
+        aria-disabled={st === 'BOOKED' || st === 'MAINTENANCE' || st === 'OFFLINE'}
+        style={tileBg}
+        className={`relative overflow-visible h-9 sm:h-10 rounded-lg border text-[12px] sm:text-[13px] font-mono font-medium tabular-nums select-none transition-colors flex items-center justify-center ${tileStyle}`}
       >
         <span>{numStr}</span>
         {isSelected && (
-          <span className="absolute -top-1.5 -right-1.5 w-[19px] h-[19px] rounded-full bg-[#0F172A] text-white text-[10px] font-bold flex items-center justify-center shadow-md ring-2 ring-white z-30 pointer-events-none">
+          <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-ink text-white text-[12px] font-semibold flex items-center justify-center ring-2 ring-surface z-30 pointer-events-none">
             {rankIndex + 1}
           </span>
         )}
@@ -365,62 +374,61 @@ export default function WorkstationMapView({ onNavigateToPass }) {
       {/* Page Title Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+          <h1 className="text-[26px] font-bold tracking-tight text-ink leading-tight">
             Book a workstation
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1">
-            Lab L-106 · 84 GPU workstations · choose any custom interval
+          <p className="text-[13px] text-ink-3 mt-1">
+            Choose a time, then up to three seats in order of preference.
           </p>
         </div>
 
-        <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-[#EEF2FF] text-[#4F46E5] text-xs font-semibold tabular-nums self-start sm:self-auto">
+        <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-accent-soft text-accent text-xs font-semibold tabular-nums self-start sm:self-auto">
           Priority score {score}
         </span>
       </div>
 
-      {/* Horizontal Interval Bar (Exact 03_student_book_workstation.png) */}
       <section className="fl-card p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
           <div className="lg:col-span-3">
-            <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Date</label>
-            <input
+            <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Date</label>
+            <input aria-label="Date"
               type="date"
               min={getTodayStr()}
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] outline-none focus:bg-white focus:border-[#4F46E5]"
+              className="w-full h-10 px-3.5 rounded-xl bg-sunk border border-line text-xs font-medium text-ink outline-none focus:bg-white focus:border-accent"
             />
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">Start time</label>
-            <input
+            <label className="block text-[12px] font-medium text-ink-3 mb-1.5">Start time</label>
+            <input aria-label="Start time"
               type="time"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
-              className="w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] outline-none focus:bg-white focus:border-[#4F46E5] tabular-nums"
+              className="w-full h-10 px-3.5 rounded-xl bg-sunk border border-line text-xs font-medium text-ink outline-none focus:bg-white focus:border-accent tabular-nums"
             />
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">End time</label>
-            <input
+            <label className="block text-[12px] font-medium text-ink-3 mb-1.5">End time</label>
+            <input aria-label="End time"
               type="time"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
-              className="w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] outline-none focus:bg-white focus:border-[#4F46E5] tabular-nums"
+              className="w-full h-10 px-3.5 rounded-xl bg-sunk border border-line text-xs font-medium text-ink outline-none focus:bg-white focus:border-accent tabular-nums"
             />
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-medium text-[#64748B] mb-1.5">
-              Duration <span className="text-[#4F46E5] font-semibold">(Max 2 hrs)</span>
+            <label className="block text-[12px] font-medium text-ink-3 mb-1.5">
+              Duration <span className="text-accent font-semibold">(Max 2 hrs)</span>
             </label>
             <div
               className={`w-full h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center tabular-nums ${
                 exceedsMax2Hrs || durationLabel === 'Invalid' || tooShort
-                  ? 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]'
-                  : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#0F172A]'
+                  ? 'bg-bad-soft border-bad-line text-bad'
+                  : 'bg-sunk border-line text-ink'
               }`}
             >
               {durationLabel}
@@ -431,7 +439,7 @@ export default function WorkstationMapView({ onNavigateToPass }) {
             <button
               type="button"
               onClick={handleCheckAvailability}
-              className="w-full lg:w-auto h-10 px-5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs shadow-brand transition-colors"
+              className="w-full lg:w-auto h-10 px-5 rounded-xl bg-accent hover:bg-accent-strong text-white font-semibold text-xs shadow-brand transition-colors"
             >
               Check availability
             </button>
@@ -440,26 +448,26 @@ export default function WorkstationMapView({ onNavigateToPass }) {
 
         {/* Live Day Schedule, Mon–Fri Academic Timetable & Ticket Release Strip */}
         {daySchedule && (
-          <div className="mt-4 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="mt-4 pt-3.5 border-t border-sunk flex flex-wrap items-center justify-between gap-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#0F172A]">
+              <span className="font-semibold text-ink">
                 {daySchedule.dayName} ({daySchedule.openTime}–{daySchedule.closeTime})
               </span>
 
               {!daySchedule.isOpen ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#FEE2E2] text-[#DC2626] font-semibold text-[11px]">
-                  Closed · {daySchedule.closureReason || 'Holiday'}
+                <span className="px-2.5 py-0.5 rounded-full bg-bad-soft text-bad font-semibold text-[12px]">
+                  Closed: {daySchedule.closureReason || 'Holiday'}
                 </span>
               ) : daySchedule.override ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] font-semibold text-[11px]">
-                  {daySchedule.override.override_type === 'EXTRA_DAY' ? 'Extra Lab Day' : 'Custom Hours'} · {daySchedule.override.reason}
+                <span className="px-2.5 py-0.5 rounded-full bg-ok-soft text-ok font-semibold text-[12px]">
+                  {daySchedule.override.override_type === 'EXTRA_DAY' ? 'Extra lab day' : 'Custom hours'}: {daySchedule.override.reason}
                 </span>
               ) : null}
 
               {(daySchedule.blockedSessions || []).map(cls => (
                 <span
                   key={cls.entry_id}
-                  className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] font-medium text-[11px] tabular-nums"
+                  className="px-2.5 py-0.5 rounded-full bg-warn-soft text-warn border border-warn-line font-medium text-[12px] tabular-nums"
                 >
                   Academic Lab: {cls.course_code ? `${cls.course_code} ` : ''}{cls.start_time}–{cls.end_time}
                 </span>
@@ -468,16 +476,16 @@ export default function WorkstationMapView({ onNavigateToPass }) {
 
             <div>
               {matchingRelease ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] font-semibold text-[11px] tabular-nums">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-                  Tickets released · {matchingRelease.remaining_tickets} / {matchingRelease.total_tickets} left
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ok-soft text-ok font-semibold text-[12px] tabular-nums">
+                  <span className="w-1.5 h-1.5 rounded-full bg-ok" />
+                  {matchingRelease.remaining_tickets} of {matchingRelease.total_tickets} tickets left
                 </span>
               ) : daySchedule.requireTicketRelease ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEE2E2] text-[#DC2626] font-semibold text-[11px]">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bad-soft text-bad font-semibold text-[12px]">
                   Tickets not yet released by Admin
                 </span>
               ) : (
-                <span className="text-[11px] text-[#64748B]">Max 2 hrs / booking · 2 hrs / day</span>
+                <span className="text-[12px] text-ink-3">Up to 2 hours per booking and per day</span>
               )}
             </div>
           </div>
@@ -485,13 +493,13 @@ export default function WorkstationMapView({ onNavigateToPass }) {
       </section>
 
       {exceedsMax2Hrs && (
-        <div className="px-4 py-3 rounded-xl bg-[#FEE2E2] border border-[#FECACA] text-xs font-medium text-[#DC2626]">
+        <div className="px-4 py-3 rounded-xl bg-bad-soft border border-bad-line text-xs font-medium text-bad">
           Maximum booking limit is 2 hours (120 minutes). Please shorten your time interval.
         </div>
       )}
 
       {!exceedsMax2Hrs && scheduleBlocked && (
-        <div className="px-4 py-3 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-xs font-semibold text-[#92400E] flex items-center gap-2">
+        <div className="px-4 py-3 rounded-xl bg-warn-soft border border-warn-line text-xs font-semibold text-warn flex items-center gap-2">
           <span className="material-symbols-outlined text-[18px]">event_busy</span>
           <span>
             {isPastDate
@@ -504,7 +512,7 @@ export default function WorkstationMapView({ onNavigateToPass }) {
       )}
 
       {error && (
-        <div className="px-4 py-3 rounded-xl bg-[#FEE2E2] border border-[#FECACA] text-xs text-[#DC2626] flex items-center justify-between">
+        <div className="px-4 py-3 rounded-xl bg-bad-soft border border-bad-line text-xs text-bad flex items-center justify-between">
           <span>{error}</span>
           <button type="button" onClick={fetchAvailability} className="font-semibold underline">
             Retry
@@ -516,10 +524,10 @@ export default function WorkstationMapView({ onNavigateToPass }) {
         <div
           className={`px-4 py-3.5 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
             feedback.type === 'success'
-              ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D]'
+              ? 'bg-ok-soft border-ok-line text-ok'
               : feedback.type === 'info'
-              ? 'bg-[#EEF2FF] border-[#C7D2FE] text-[#4338CA]'
-              : 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]'
+              ? 'bg-accent-soft border-accent-line text-accent-strong'
+              : 'bg-bad-soft border-bad-line text-bad'
           }`}
         >
           <span>{feedback.text}</span>
@@ -528,7 +536,7 @@ export default function WorkstationMapView({ onNavigateToPass }) {
               <button
                 type="button"
                 onClick={onNavigateToPass}
-                className="px-3 py-1 rounded-lg bg-[#15803D] text-white font-semibold"
+                className="px-3 py-1 rounded-lg bg-ok text-white font-semibold"
               >
                 View QR pass
               </button>
@@ -545,21 +553,21 @@ export default function WorkstationMapView({ onNavigateToPass }) {
         {/* Workstation Map Card */}
         <section ref={mapSectionRef} className="xl:col-span-8 fl-card p-5 scroll-mt-3">
           <div className="mb-3">
-            <h2 className="text-[15px] font-bold text-[#0F172A]">Workstation map</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Live availability for the selected interval · pick up to 3 PCs in order of preference
+            <h2 className="text-[15px] font-bold text-ink">Workstation map</h2>
+            <p className="text-xs text-ink-3 mt-0.5">
+              Live for the time you chose. Tap up to three seats.
             </p>
           </div>
 
           {/* Availability Status & Fast Actions Bar */}
-          <div className="mb-3.5 px-4 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="mb-3.5 px-4 py-2.5 rounded-xl bg-sunk border border-line flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${freeWorkstations.length > 0 ? 'bg-[#16A34A] animate-pulse' : 'bg-[#DC2626]'}`} />
-              <span className="font-bold text-[#0F172A]">
+              <span className={`w-2.5 h-2.5 rounded-full ${freeWorkstations.length > 0 ? 'bg-ok' : 'bg-bad'}`} />
+              <span className="font-bold text-ink">
                 {freeWorkstations.length > 0 ? `${freeWorkstations.length} workstations free` : 'No workstations free'}
               </span>
-              <span className="text-[#64748B]">
-                ({startTime}–{endTime} · {selectedDate})
+              <span className="text-ink-3">
+                ({startTime}–{endTime}, {selectedDate})
               </span>
             </div>
 
@@ -568,43 +576,36 @@ export default function WorkstationMapView({ onNavigateToPass }) {
                 <button
                   type="button"
                   onClick={autoPickFreeSeats}
-                  className="px-3 py-1 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-[11px] shadow-xs flex items-center gap-1 transition-colors"
+                  className="px-3 py-1 rounded-lg bg-accent hover:bg-accent-strong text-white font-semibold text-[12px] shadow-xs flex items-center gap-1 transition-colors"
                 >
-                  <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
-                  Auto-fill 3 free seats
+                  Pick 3 free seats for me
                 </button>
               )}
             </div>
           </div>
 
-          {/* Exact Legend Row */}
-          <div className="flex flex-wrap items-center gap-3.5 text-[11px] text-[#475569] mb-3.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-2 mb-3.5">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#DCFCE7] border border-[#86EFAC]" />
-              Available
+              <span className="w-4 h-4 rounded bg-surface border border-line-strong border-b-2" /> Free
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#FEF3C7] border border-[#FCD34D]" />
-              Pending
+              <span className="w-4 h-4 rounded bg-accent" /> Your pick
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#FEE2E2] border border-[#FCA5A5]" />
-              Booked
+              <span className="w-4 h-4 rounded bg-warn-soft border border-dashed border-warn-strong" /> Requested
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#4F46E5]" />
-              Selected
+              <span className="w-4 h-4 rounded bg-ink/85" /> Taken
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#F1F5F9] border border-[#CBD5E1]" />
-              Offline / maintenance
+              <span className="w-4 h-4 rounded border border-line" style={{ backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--sunk)) 0 3px, rgb(var(--surface)) 3px 6px)' }} /> Out of service
             </span>
           </div>
 
           {loading ? (
             <div className="space-y-3">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-10 rounded-lg bg-[#F1F5F9] animate-pulse" />
+                <div key={i} className="h-10 rounded-lg bg-sunk animate-pulse" />
               ))}
             </div>
           ) : (
@@ -613,18 +614,18 @@ export default function WorkstationMapView({ onNavigateToPass }) {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#0F172A]">Block A</span>
-                    <span className="text-xs text-[#94A3B8]">60 workstations</span>
+                    <span className="text-xs font-bold text-ink">Block A</span>
+                    <span className="text-xs text-ink-4">60 workstations</span>
                   </div>
-                  <span className="sm:hidden text-[10.5px] text-[#4F46E5] font-medium flex items-center gap-0.5">
+                  <span className="sm:hidden text-[12px] text-accent font-medium flex items-center gap-0.5">
                     <span className="material-symbols-outlined text-[13px]">swipe</span>
-                    <span>Swipe for all seats</span>
+                    <span>Scroll sideways for more seats</span>
                   </span>
                 </div>
                 <div className="space-y-1 overflow-x-auto pt-3.5 px-2.5 pb-2.5">
                   {[1, 2, 3, 4, 5, 6].map(r => (
                     <div key={r} className="flex items-center gap-2 min-w-[540px] py-1">
-                      <span className="w-6 text-[11px] font-medium text-[#94A3B8] shrink-0">R{r}</span>
+                      <span className="w-6 text-[12px] font-medium text-ink-4 shrink-0">R{r}</span>
                       <div className="grid grid-cols-10 gap-1.5 flex-1 overflow-visible">
                         {(rowsA[r] || []).map(ws => renderTile(ws))}
                       </div>
@@ -637,18 +638,18 @@ export default function WorkstationMapView({ onNavigateToPass }) {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#0F172A]">Block B</span>
-                    <span className="text-xs text-[#94A3B8]">24 workstations</span>
+                    <span className="text-xs font-bold text-ink">Block B</span>
+                    <span className="text-xs text-ink-4">24 workstations</span>
                   </div>
-                  <span className="sm:hidden text-[10.5px] text-[#4F46E5] font-medium flex items-center gap-0.5">
+                  <span className="sm:hidden text-[12px] text-accent font-medium flex items-center gap-0.5">
                     <span className="material-symbols-outlined text-[13px]">swipe</span>
-                    <span>Swipe for all seats</span>
+                    <span>Scroll sideways for more seats</span>
                   </span>
                 </div>
                 <div className="space-y-1 overflow-x-auto pt-3.5 px-2.5 pb-2.5">
                   {[1, 2, 3, 4].map(r => (
                     <div key={r} className="flex items-center gap-2 min-w-[340px] xl:max-w-[62%] py-1">
-                      <span className="w-6 text-[11px] font-medium text-[#94A3B8] shrink-0">R{r}</span>
+                      <span className="w-6 text-[12px] font-medium text-ink-4 shrink-0">R{r}</span>
                       <div className="grid grid-cols-6 gap-1.5 flex-1 overflow-visible">
                         {(rowsB[r] || []).map(ws => renderTile(ws))}
                       </div>
@@ -665,39 +666,28 @@ export default function WorkstationMapView({ onNavigateToPass }) {
           <div>
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-[15px] font-bold text-[#0F172A]">Your preferences</h2>
-                <p className="text-xs text-[#64748B] mt-0.5">Up to 3 · ranked by choice (3 recommended)</p>
+                <h2 className="text-[16px] font-semibold text-ink">Your seats</h2>
+                <p className="text-[13px] text-ink-3 mt-0.5">Choose up to three. If your first choice is taken, you get the next.</p>
               </div>
-              {freeWorkstations.length > 0 && selectedMachineIds.length < 3 && (
-                <button
-                  type="button"
-                  onClick={autoPickFreeSeats}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#4F46E5] text-[11px] font-semibold transition-colors"
-                  title="Automatically pick 3 available workstations"
-                >
-                  <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
-                  Auto-pick free
-                </button>
-              )}
             </div>
 
             {/* Booked Warning & Fast-Replace Action */}
             {bookedSelected.length > 0 && (
-              <div className="mt-3 p-3 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-xs text-[#92400E] flex flex-col gap-1.5">
+              <div className="mt-3 p-3 rounded-xl bg-warn-soft border border-warn-line text-xs text-warn flex flex-col gap-1.5">
                 <div className="font-semibold flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-[16px]">warning</span>
                   Preference occupied
                 </div>
-                <p className="text-[11px] leading-relaxed">
+                <p className="text-[12px] leading-relaxed">
                   {bookedSelected.map(w => w.display_label || w.machine_id).join(', ')} is booked for this interval.
                 </p>
                 {freeWorkstations.length > 0 && (
                   <button
                     type="button"
                     onClick={replaceBookedWithFree}
-                    className="self-start text-[11px] font-bold text-[#4F46E5] underline hover:text-[#4338CA]"
+                    className="self-start text-[12px] font-bold text-accent underline hover:text-accent-strong"
                   >
-                    Replace with available workstation →
+                    Swap in a free seat
                   </button>
                 )}
               </div>
@@ -706,32 +696,32 @@ export default function WorkstationMapView({ onNavigateToPass }) {
             {/* Preference List */}
             <div className="mt-4 space-y-2.5">
               {selectedObjects.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#CBD5E1] text-center text-xs text-[#64748B]">
-                  Click up to 3 green or yellow seats on the map, or use &ldquo;Auto-pick free&rdquo; above.
+                <div className="p-4 rounded-xl bg-sunk border border-dashed border-line-strong text-center text-xs text-ink-3">
+                  Tap free seats on the map, or use &ldquo;Pick 3 free seats for me&rdquo;.
                 </div>
               ) : (
                 selectedObjects.map((ws, idx) => (
                   <div
                     key={ws.machine_id}
-                    className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3"
+                    className="p-3 rounded-xl bg-sunk border border-line flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-[#4F46E5] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-full bg-accent text-white text-[12px] font-bold flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#0F172A] font-mono truncate">
+                        <div className="text-xs font-bold text-ink font-mono truncate">
                           {ws.display_label || ws.machine_id}
                         </div>
-                        <div className="text-[11px] text-[#64748B]">
-                          Block {ws.block_code || 'A'} · Row {ws.row_num || 1}
+                        <div className="text-[12px] text-ink-3">
+                          Block {ws.block_code || 'A'}, row {ws.row_num || 1}
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => toggleSelectSeat(ws)}
-                      className="text-[#94A3B8] hover:text-[#DC2626] p-1"
+                      className="text-ink-4 hover:text-bad p-1"
                       aria-label="Remove preference"
                     >
                       <span className="material-symbols-outlined text-[16px]">close</span>
@@ -743,10 +733,10 @@ export default function WorkstationMapView({ onNavigateToPass }) {
 
             {/* Quick Available Systems Options */}
             {freeWorkstations.length > 0 ? (
-              <div className="mt-4 pt-3.5 border-t border-[#F1F5F9]">
+              <div className="mt-4 pt-3.5 border-t border-sunk">
                 <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-semibold text-[#0F172A]">Available in this slot</span>
-                  <span className="text-[11px] text-[#15803D] font-bold">{freeWorkstations.length} free</span>
+                  <span className="font-semibold text-ink">Available in this slot</span>
+                  <span className="text-[12px] text-ok font-bold">{freeWorkstations.length} free</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                   {freeWorkstations.slice(0, 8).map(ws => {
@@ -756,10 +746,10 @@ export default function WorkstationMapView({ onNavigateToPass }) {
                         key={ws.machine_id}
                         type="button"
                         onClick={() => toggleSelectSeat(ws)}
-                        className={`px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold border transition-all ${
+                        className={`px-2 py-0.5 rounded-lg text-[12px] font-mono font-semibold border transition-all ${
                           isSel
-                            ? 'bg-[#4F46E5] border-[#4338CA] text-white shadow-xs'
-                            : 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D] hover:border-[#4ADE80]'
+                            ? 'bg-accent border-accent-strong text-white shadow-xs'
+                            : 'bg-ok-soft border-ok-line text-ok hover:border-ok-strong'
                         }`}
                         title={`Click to ${isSel ? 'remove' : 'add'} ${ws.display_label || ws.machine_id}`}
                       >
@@ -768,16 +758,16 @@ export default function WorkstationMapView({ onNavigateToPass }) {
                     );
                   })}
                 </div>
-                <p className="text-[10px] text-[#94A3B8] mt-1.5">
+                <p className="text-[12px] text-ink-4 mt-1.5">
                   Click any chip to add. Fallback matching automatically assigns a free seat if needed.
                 </p>
               </div>
             ) : (
               alternativeSlots.length > 0 && (
-                <div className="mt-4 p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs">
-                  <div className="font-bold text-[#DC2626] flex items-center gap-1.5 mb-1">
+                <div className="mt-4 p-3 rounded-xl bg-bad-soft border border-bad-line text-xs">
+                  <div className="font-bold text-bad flex items-center gap-1.5 mb-1">
                     <span className="material-symbols-outlined text-[16px]">event_busy</span>
-                    Slot 100% full · Alternative slots today:
+                    This time is full. Other times today:
                   </div>
                   <div className="flex flex-col gap-1.5 mt-2">
                     {alternativeSlots.slice(0, 3).map(alt => (
@@ -788,10 +778,10 @@ export default function WorkstationMapView({ onNavigateToPass }) {
                           setStartTime(alt.start_time);
                           setEndTime(alt.end_time);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-white border border-[#FECACA] hover:border-[#4F46E5] text-[11px] font-semibold text-[#0F172A] flex items-center justify-between transition-colors"
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-bad-line hover:border-accent text-[12px] font-semibold text-ink flex items-center justify-between transition-colors"
                       >
                         <span>{alt.start_time} – {alt.end_time}</span>
-                        <span className="text-[#15803D] font-bold">{alt.available_count} free →</span>
+                        <span className="text-ok font-bold">{alt.available_count} free</span>
                       </button>
                     ))}
                   </div>
@@ -801,32 +791,31 @@ export default function WorkstationMapView({ onNavigateToPass }) {
 
             {/* Session Purpose */}
             <div className="mt-4">
-              <label className="block text-[11px] font-medium text-[#64748B] mb-1">Session note (optional)</label>
-              <input
+              <label className="block text-[12px] font-medium text-ink-3 mb-1">Session note (optional)</label>
+              <input aria-label="Session note (optional)"
                 type="text"
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0F172A] outline-none focus:bg-white focus:border-[#4F46E5]"
+                className="w-full h-9 px-3 rounded-xl bg-sunk border border-line text-xs text-ink outline-none focus:bg-white focus:border-accent"
               />
             </div>
 
-            {/* Callout Cards (Exact 03_student_book_workstation.png) */}
             <div className="mt-4 space-y-2.5">
-              <div className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#FDE68A]">
-                <div className="text-xs font-bold text-[#92400E]">
-                  {isHighDemand ? 'High-demand interval' : 'Standard-demand interval'}
+              <div className="p-3.5 rounded-xl bg-warn-soft border border-warn-line">
+                <div className="text-xs font-bold text-warn">
+                  {isHighDemand ? 'Busy time' : 'Quiet time'}
                 </div>
-                <p className="text-[11px] text-[#92400E]/90 mt-1 leading-relaxed">
+                <p className="text-[12px] text-warn/90 mt-1 leading-relaxed">
                   {isHighDemand
                     ? 'More requests than free PCs are expected. Allocation runs by fairness priority.'
                     : `${summary?.slotAvailableCount ?? 0} of ${summary?.onlineCount ?? 82} online PCs are currently free for this interval.`}
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#EEF2FF] border border-[#E0E7FF]">
-                <div className="text-xs font-bold text-[#4338CA]">How fairness allocation works</div>
-                <p className="text-[11px] text-[#4338CA]/85 mt-1 leading-relaxed">
-                  Uncontested seats confirm instantly. Contested intervals are evaluated autonomously with 0 admin delay. If all 3 preferences are booked by peers with equal/higher priority, you are automatically assigned another available PC in the lab. You only waitlist if all 84 PCs are 100% full.
+              <div className="p-3.5 rounded-xl bg-accent-soft border border-accent-soft">
+                <div className="text-xs font-bold text-accent-strong">How seats are given out</div>
+                <p className="text-[12px] text-accent-strong/85 mt-1 leading-relaxed">
+                  If nobody else wants your seat, it is confirmed straight away. If several students want it, the higher priority score wins within a few seconds. If all three of your choices go to others, you get another free PC; you only join the waitlist when every PC is taken.
                 </p>
               </div>
             </div>
@@ -837,11 +826,11 @@ export default function WorkstationMapView({ onNavigateToPass }) {
               type="button"
               onClick={handleSubmit}
               disabled={submitting || durationLabel === 'Invalid' || exceedsMax2Hrs || tooShort || scheduleBlocked || Boolean(error)}
-              className="w-full h-11 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 text-white font-semibold text-xs shadow-brand transition-colors"
+              className="w-full h-11 rounded-xl bg-accent hover:bg-accent-strong disabled:opacity-50 text-white font-semibold text-xs shadow-brand transition-colors"
             >
               {submitting ? 'Submitting request...' : scheduleBlocked ? 'Interval unavailable' : 'Submit booking request'}
             </button>
-            <p className="text-[11px] text-[#94A3B8] text-center mt-2">
+            <p className="text-[12px] text-ink-4 text-center mt-2">
               You can cancel or edit until the round closes
             </p>
           </div>
@@ -850,21 +839,21 @@ export default function WorkstationMapView({ onNavigateToPass }) {
 
       {/* Mobile Sticky Booking Action Bar */}
       {selectedMachineIds.length > 0 && (
-        <div className="sm:hidden fixed bottom-3 left-3 right-3 z-30 p-3 rounded-2xl shadow-2xl border-2 border-[#4F46E5] bg-[#0F172A] text-white flex items-center justify-between gap-3 animate-in slide-in-from-bottom duration-200">
+        <div className="sm:hidden fixed bottom-3 left-3 right-3 z-30 p-3 rounded-2xl shadow-2xl border-2 border-accent bg-ink text-white flex items-center justify-between gap-3 animate-in slide-in-from-bottom duration-200">
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-white flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-ok-strong" />
               <span>{selectedMachineIds.length} seat{selectedMachineIds.length > 1 ? 's' : ''} selected</span>
             </div>
-            <div className="text-[10px] text-[#94A3B8] font-mono truncate mt-0.5">
-              {startTime}–{endTime} · {selectedObjects.map(o => o.display_label || o.machine_id).join(', ')}
+            <div className="text-[12px] text-ink-4 font-mono truncate mt-0.5">
+              {startTime}–{endTime}, {selectedObjects.map(o => o.display_label || o.machine_id).join(', ')}
             </div>
           </div>
           <button
             type="button"
             onClick={handleSubmit}
             disabled={submitting || durationLabel === 'Invalid' || exceedsMax2Hrs || tooShort || scheduleBlocked || Boolean(error)}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] active:bg-[#3730A3] text-white font-bold text-xs shrink-0 shadow-brand transition-colors"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-accent hover:bg-accent-strong active:bg-accent-strong text-white font-bold text-xs shrink-0 shadow-brand transition-colors"
           >
             {submitting ? 'Submitting...' : 'Submit'}
           </button>

@@ -256,19 +256,13 @@ export default function AdminAccessControlView() {
 
   return (
     <div className="flex flex-col w-full gap-5">
-      {/* Header (Exact 12_admin_access_control.png with quick demo navigation) */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
-              Access control
-            </h1>
-            <span className="px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-semibold border border-[#E0E7FF]">
-              Gate Operator Console
-            </span>
-          </div>
-          <p className="text-[13px] text-[#64748B] mt-1">
-            Optical QR pass scanner & turnstile gate solenoid relay controller · Lab L-106
+          <h1 className="text-[26px] font-bold tracking-tight text-ink leading-tight">
+            Gate check-in
+          </h1>
+          <p className="text-[13px] text-ink-3 mt-1">
+            Scan a student's pass to check them in or out of Lab L-106.
           </p>
         </div>
 
@@ -276,14 +270,14 @@ export default function AdminAccessControlView() {
           <div className="flex items-center gap-2">
             <a
               href="/bookings"
-              className="h-8 px-3 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[11.5px] font-medium text-[#475569] flex items-center gap-1.5 transition-colors"
+              className="h-8 px-3 rounded-lg bg-white border border-line hover:bg-sunk text-[12.5px] font-medium text-ink-2 flex items-center gap-1.5 transition-colors"
             >
               <span className="material-symbols-outlined text-[15px]">arrow_back</span>
               <span>Student Bookings</span>
             </a>
             <a
               href="/overview"
-              className="h-8 px-3 rounded-lg bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[11.5px] font-medium text-[#475569] flex items-center gap-1.5 transition-colors"
+              className="h-8 px-3 rounded-lg bg-white border border-line hover:bg-sunk text-[12.5px] font-medium text-ink-2 flex items-center gap-1.5 transition-colors"
             >
               <span className="material-symbols-outlined text-[15px]">dashboard</span>
               <span>Admin Overview</span>
@@ -296,8 +290,8 @@ export default function AdminAccessControlView() {
         <div
           className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between ${
             banner.type === 'success'
-              ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D]'
-              : 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]'
+              ? 'bg-ok-soft border-ok-line text-ok'
+              : 'bg-bad-soft border-bad-line text-bad'
           }`}
         >
           <span>{banner.text}</span>
@@ -312,8 +306,8 @@ export default function AdminAccessControlView() {
         {/* Left: QR Scanner Card */}
         <section className="xl:col-span-7 fl-card p-4 sm:p-6 flex flex-col justify-between gap-4">
           <div>
-            <h2 className="text-[14px] font-bold text-[#0F172A]">QR scanner</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <h2 className="text-[14px] font-bold text-ink">QR scanner</h2>
+            <p className="text-xs text-ink-3 mt-0.5">
               Hold the student&apos;s pass in front of the camera or snap a photo
             </p>
 
@@ -321,8 +315,8 @@ export default function AdminAccessControlView() {
             <div
               className={`mt-4 w-full h-72 sm:h-auto sm:aspect-[16/9] rounded-2xl flex flex-col items-center justify-center relative overflow-hidden transition-all duration-300 ${
                 gateRelayPulse
-                  ? 'bg-[#064E3B] border-2 border-[#10B981] shadow-[0_0_30px_rgba(16,185,129,0.35)]'
-                  : 'bg-[#0B1120]'
+                  ? 'bg-ok border-2 border-ok-strong shadow-[0_0_30px_rgba(16,185,129,0.35)]'
+                  : 'bg-night'
               }`}
             >
               {/* Live Optical Webcam Video Feed */}
@@ -339,14 +333,14 @@ export default function AdminAccessControlView() {
 
               {/* Overlay: Turnstile Relay Pulse Animation */}
               {gateRelayPulse ? (
-                <div className="relative z-10 flex flex-col items-center justify-center animate-bounce text-center px-4 bg-[#064E3B]/80 backdrop-blur-sm w-full h-full">
-                  <div className="w-14 h-14 rounded-full bg-[#10B981] text-white flex items-center justify-center mb-2 shadow-lg">
+                <div className="relative z-10 flex flex-col items-center justify-center animate-bounce text-center px-4 bg-ok/80 backdrop-blur-sm w-full h-full">
+                  <div className="w-14 h-14 rounded-full bg-ok-strong text-white flex items-center justify-center mb-2 shadow-lg">
                     <span className="material-symbols-outlined text-[32px]">lock_open</span>
                   </div>
                   <span className="text-white font-bold text-sm tracking-wide">
                     TURNSTILE UNLATCHED
                   </span>
-                  <span className="text-[#A7F3D0] text-xs mt-0.5 font-mono">
+                  <span className="text-ok-line text-xs mt-0.5 font-mono">
                     500ms Momentary Relay Pulse
                   </span>
                 </div>
@@ -356,13 +350,13 @@ export default function AdminAccessControlView() {
                   <div
                     className={`relative w-40 h-40 sm:w-44 sm:h-44 rounded-2xl border-2 transition-colors flex flex-col items-center justify-center p-2 text-center ${
                       verdict?.authorized
-                        ? 'border-[#10B981] bg-[#10B981]/15 shadow-[0_0_25px_rgba(16,185,129,0.3)]'
-                        : 'border-[#6366F1] bg-white/[0.04] shadow-[0_0_20px_rgba(99,102,241,0.2)]'
+                        ? 'border-ok-strong bg-ok-strong/15 shadow-[0_0_25px_rgba(16,185,129,0.3)]'
+                        : 'border-accent bg-white/[0.04] shadow-[0_0_20px_rgba(99,102,241,0.2)]'
                     }`}
                   >
                     {/* Animated Scanning Laser Line */}
                     {cameraActive && (
-                      <div className="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-[#38BDF8] to-transparent animate-pulse shadow-[0_0_8px_#38BDF8]" />
+                      <div className="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-accent-line to-transparent animate-pulse shadow-[0_0_8px_#38BDF8]" />
                     )}
 
                     {/* Corner Reticle Accents */}
@@ -376,7 +370,7 @@ export default function AdminAccessControlView() {
                         <button
                           type="button"
                           onClick={startCamera}
-                          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] active:bg-[#3730A3] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent hover:bg-accent-strong active:bg-accent-strong text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
                         >
                           <span className="material-symbols-outlined text-[16px]">videocam</span>
                           <span>Start camera</span>
@@ -384,7 +378,7 @@ export default function AdminAccessControlView() {
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="min-h-[36px] px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/25 text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 transition-colors"
+                          className="min-h-[36px] px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/25 text-line text-xs font-medium flex items-center gap-1.5 transition-colors"
                         >
                           <span className="material-symbols-outlined text-[15px]">photo_camera</span>
                           <span>Snap QR photo</span>
@@ -393,12 +387,12 @@ export default function AdminAccessControlView() {
                     )}
                   </div>
 
-                  <span className="text-[11px] sm:text-xs text-[#E2E8F0] mt-3 font-mono bg-black/60 px-3 py-1 rounded-full backdrop-blur-sm shadow-sm pointer-events-none text-center max-w-[90%]">
+                  <span className="text-[12px] sm:text-xs text-line mt-3 font-mono bg-black/60 px-3 py-1 rounded-full backdrop-blur-sm shadow-sm pointer-events-none text-center max-w-[90%]">
                     {verdict?.authorized
-                      ? 'Pass verified · Ready for turnstile check-in'
+                      ? 'Pass is valid. Check the student in.'
                       : cameraActive
-                      ? 'Camera active · Hold student QR pass inside target'
-                      : 'Click above or choose photo to scan QR'}
+                      ? 'Camera on. Hold the QR code inside the frame.'
+                      : 'Start the camera or take a photo of the pass'}
                   </span>
                 </div>
               )}
@@ -417,25 +411,25 @@ export default function AdminAccessControlView() {
             {/* Camera Control & Permission Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2">
               <div className="flex items-center gap-2">
-                <span className={`w-2.5 h-2.5 rounded-full ${cameraActive ? 'bg-[#10B981] animate-ping' : 'bg-[#94A3B8]'}`} />
-                <span className="text-[#64748B] font-medium text-[11px]">
-                  {cameraActive ? 'Live optical scanner active' : 'Webcam standby'}
+                <span className={`w-2.5 h-2.5 rounded-full ${cameraActive ? 'bg-ok-strong' : 'bg-ink-4'}`} />
+                <span className="text-ink-3 font-medium text-[12px]">
+                  {cameraActive ? 'Camera on' : 'Camera off'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] text-[#0F172A] font-semibold text-[11px] flex items-center gap-1 transition-colors shadow-xs"
+                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-line hover:bg-sunk active:bg-sunk text-ink font-semibold text-[12px] flex items-center gap-1 transition-colors shadow-xs"
                   title="Snap photo with camera or choose screenshot"
                 >
-                  <span className="material-symbols-outlined text-[15px] text-[#4F46E5]">photo_camera</span>
+                  <span className="material-symbols-outlined text-[15px] text-accent">photo_camera</span>
                   <span>Snap photo</span>
                 </button>
                 <button
                   type="button"
                   onClick={cameraActive ? stopCamera : startCamera}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] text-[#475569] font-medium text-[11px] flex items-center gap-1.5 transition-colors"
+                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-line hover:bg-sunk active:bg-sunk text-ink-2 font-medium text-[12px] flex items-center gap-1.5 transition-colors"
                 >
                   <span className="material-symbols-outlined text-[14px]">
                     {cameraActive ? 'videocam_off' : 'videocam'}
@@ -446,12 +440,12 @@ export default function AdminAccessControlView() {
             </div>
 
             {cameraError && (
-              <div className="mt-1.5 p-2.5 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] text-[11px] flex items-center justify-between">
+              <div className="mt-1.5 p-2.5 rounded-xl bg-warn-soft border border-warn-line text-warn text-[12px] flex items-center justify-between">
                 <span>{cameraError}</span>
                 <button
                   type="button"
                   onClick={startCamera}
-                  className="font-bold underline ml-2 hover:text-[#78350F] shrink-0"
+                  className="font-bold underline ml-2 hover:text-warn shrink-0"
                 >
                   Retry camera
                 </button>
@@ -460,28 +454,31 @@ export default function AdminAccessControlView() {
           </div>
 
           <div className="space-y-2.5">
-            <label className="block text-[11px] font-medium text-[#64748B]">
+            <label className="block text-[12px] font-medium text-ink-3">
               Or enter pass code manually
             </label>
             <div className="flex gap-2">
-              <input
+              <input aria-label="Or enter pass code manually"
                 type="text"
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="FAIRPASS:... signed QR token"
-                className="flex-1 h-10 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-mono text-[#0F172A] outline-none focus:bg-white focus:border-[#4F46E5]"
+                placeholder="FAIRPASS:… pass code"
+                aria-label="Pass code"
+                className="flex-1 h-10 px-3.5 rounded-xl bg-sunk border border-line text-xs font-mono text-ink outline-none focus:bg-white focus:border-accent"
               />
               <button
                 type="button"
                 onClick={() => handleVerify(tokenInput)}
                 disabled={loading}
-                className="h-10 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs transition-colors"
+                className="h-10 px-4 rounded-xl bg-accent hover:bg-accent-strong text-white font-semibold text-xs transition-colors"
               >
                 {loading ? 'Checking...' : 'Verify'}
               </button>
             </div>
 
+            {sampleToken && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[12px] text-ink-3">Demo mode:</span>
               <button
                 type="button"
                 onClick={async () => {
@@ -503,9 +500,9 @@ export default function AdminAccessControlView() {
                     handleVerify(token);
                   }
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0] text-[11px] font-semibold transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-ok-soft text-ok hover:bg-ok-line text-[12px] font-semibold transition-colors"
               >
-                Test valid pass
+                Try a valid pass
               </button>
               <button
                 type="button"
@@ -513,68 +510,69 @@ export default function AdminAccessControlView() {
                   setTokenInput('FAIRPASS:EXPIRED-OR-REVOKED');
                   handleVerify('FAIRPASS:EXPIRED-OR-REVOKED');
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#FEE2E2] text-[#DC2626] text-[11px] font-semibold"
+                className="px-2.5 py-1 rounded-lg bg-bad-soft text-bad text-[12px] font-semibold"
               >
-                Test invalid pass
+                Try an invalid pass
               </button>
             </div>
+            )}
           </div>
         </section>
 
         {/* Right: Verification Result Card */}
         <aside className="xl:col-span-5 fl-card p-4 sm:p-6 flex flex-col justify-between">
           <div>
-            <h2 className="text-[14px] font-bold text-[#0F172A]">Verification result</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">Last scan · just now</p>
+            <h2 className="text-[14px] font-bold text-ink">Verification result</h2>
+            <p className="text-xs text-ink-3 mt-0.5">Last scan just now</p>
 
             {verdict && (
               <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold mt-3 ${
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold mt-3 ${
                   verdict.authorized
-                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                    ? 'bg-ok-soft text-ok'
                     : isCheckedIn
-                    ? 'bg-[#FEF3C7] text-[#B45309]'
-                    : 'bg-[#FEE2E2] text-[#DC2626]'
+                    ? 'bg-warn-soft text-warn'
+                    : 'bg-bad-soft text-bad'
                 }`}
               >
                 {verdict.authorized
-                  ? 'Valid · unused'
+                  ? 'Valid, not yet used'
                   : isCheckedIn
-                  ? 'Checked in · active'
+                  ? 'Checked in'
                   : verdict.code || 'Rejected'}
               </span>
             )}
 
             {verdict?.student ? (
               <div className="mt-6 space-y-5 text-xs">
-                <div className="flex items-center justify-between py-2 border-b border-[#F1F5F9]">
-                  <span className="text-[#64748B]">Student</span>
-                  <strong className="text-[#0F172A] font-semibold">{verdict.student.name}</strong>
+                <div className="flex items-center justify-between py-2 border-b border-sunk">
+                  <span className="text-ink-3">Student</span>
+                  <strong className="text-ink font-semibold">{verdict.student.name}</strong>
                 </div>
-                <div className="flex items-center justify-between py-2 border-b border-[#F1F5F9]">
-                  <span className="text-[#64748B]">Workstation</span>
-                  <strong className="text-[#0F172A] font-mono font-bold">
+                <div className="flex items-center justify-between py-2 border-b border-sunk">
+                  <span className="text-ink-3">Workstation</span>
+                  <strong className="text-ink font-mono font-bold">
                     {verdict.workstation?.display_label || verdict.workstation?.machine_id}
                   </strong>
                 </div>
-                <div className="flex items-center justify-between py-2 border-b border-[#F1F5F9]">
-                  <span className="text-[#64748B]">Interval</span>
-                  <strong className="text-[#0F172A] font-mono tabular-nums">{verdict.slot?.time || '—'}</strong>
+                <div className="flex items-center justify-between py-2 border-b border-sunk">
+                  <span className="text-ink-3">Interval</span>
+                  <strong className="text-ink font-mono tabular-nums">{verdict.slot?.time || '—'}</strong>
                 </div>
                 <div className="flex items-center justify-between py-2">
-                  <span className="text-[#64748B]">Roll number</span>
-                  <strong className="text-[#0F172A] font-mono">{verdict.student.roll_no}</strong>
+                  <span className="text-ink-3">Roll number</span>
+                  <strong className="text-ink font-mono">{verdict.student.roll_no}</strong>
                 </div>
               </div>
             ) : (
-              <div className="mt-6 p-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#DC2626]">
+              <div className="mt-6 p-4 rounded-xl bg-bad-soft border border-bad-line text-xs text-bad">
                 {verdict?.message || 'Scan or enter a booking ID to inspect pass details.'}
               </div>
             )}
           </div>
 
           <div className="mt-6 space-y-3">
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#FEF3C7] text-[#92400E] text-[11px] font-medium">
+            <div className="px-3.5 py-2.5 rounded-xl bg-warn-soft text-warn text-[12px] font-medium">
               Authorization recorded. Physical door relay: planned hardware integration.
             </div>
 
@@ -583,7 +581,7 @@ export default function AdminAccessControlView() {
                 <button
                   type="button"
                   onClick={handleCheckIn}
-                  className="min-h-[44px] h-11 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] active:bg-[#3730A3] text-white font-bold text-xs shadow-brand transition-colors flex items-center justify-center gap-1.5"
+                  className="min-h-[44px] h-11 rounded-xl bg-accent hover:bg-accent-strong active:bg-accent-strong text-white font-bold text-xs shadow-brand transition-colors flex items-center justify-center gap-1.5"
                 >
                   <span className="material-symbols-outlined text-[17px]">door_front</span>
                   <span>Confirm check-in</span>
@@ -592,7 +590,7 @@ export default function AdminAccessControlView() {
                 <button
                   type="button"
                   onClick={handleCheckOut}
-                  className="min-h-[44px] h-11 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] active:bg-[#3730A3] text-white font-bold text-xs shadow-brand transition-colors flex items-center justify-center gap-1.5"
+                  className="min-h-[44px] h-11 rounded-xl bg-accent hover:bg-accent-strong active:bg-accent-strong text-white font-bold text-xs shadow-brand transition-colors flex items-center justify-center gap-1.5"
                 >
                   <span className="material-symbols-outlined text-[17px]">logout</span>
                   <span>Confirm check-out</span>
@@ -601,7 +599,7 @@ export default function AdminAccessControlView() {
                 <button
                   type="button"
                   disabled
-                  className="min-h-[44px] h-11 rounded-xl bg-[#E2E8F0] text-[#94A3B8] font-semibold text-xs cursor-not-allowed flex items-center justify-center gap-1.5"
+                  className="min-h-[44px] h-11 rounded-xl bg-line text-ink-4 font-semibold text-xs cursor-not-allowed flex items-center justify-center gap-1.5"
                 >
                   <span className="material-symbols-outlined text-[17px]">door_front</span>
                   <span>Confirm check-in</span>
@@ -613,9 +611,9 @@ export default function AdminAccessControlView() {
                 onClick={() => {
                   setVerdict({ authorized: false, code: 'OPERATOR_REJECTED', message: 'Entry rejected by desk operator.' });
                 }}
-                className="min-h-[44px] h-11 rounded-xl bg-white hover:bg-[#F8FAFC] active:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
+                className="min-h-[44px] h-11 rounded-xl bg-white hover:bg-sunk active:bg-sunk border border-line text-ink font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
               >
-                <span className="material-symbols-outlined text-[17px] text-[#DC2626]">block</span>
+                <span className="material-symbols-outlined text-[17px] text-bad">block</span>
                 <span>Reject</span>
               </button>
             </div>
@@ -625,13 +623,13 @@ export default function AdminAccessControlView() {
 
       {/* Bottom: Today's Entry Log Table */}
       <section className="fl-card overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#F1F5F9]">
-          <h2 className="text-[14px] font-bold text-[#0F172A]">Today&apos;s entry log</h2>
+        <div className="px-6 py-4 border-b border-sunk">
+          <h2 className="text-[14px] font-bold text-ink">Today&apos;s entry log</h2>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[11px] font-medium text-[#94A3B8] border-b border-[#F1F5F9]">
+            <thead className="text-[12px] font-medium text-ink-4 border-b border-sunk">
               <tr>
                 <th className="py-3 px-6 font-medium">Time</th>
                 <th className="py-3 px-4 font-medium">Student</th>
@@ -640,30 +638,30 @@ export default function AdminAccessControlView() {
                 <th className="py-3 px-6 font-medium">Result</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+            <tbody className="divide-y divide-sunk tabular-nums">
               {shiftLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-[#64748B]">
+                  <td colSpan={5} className="py-8 text-center text-ink-3">
                     No entry events recorded yet today.
                   </td>
                 </tr>
               ) : (
                 shiftLogs.map(log => (
-                  <tr key={log.entry_id} className="hover:bg-[#F8FAFC]">
-                    <td className="py-3.5 px-6 font-mono text-[#475569] whitespace-nowrap">
+                  <tr key={log.entry_id} className="hover:bg-sunk">
+                    <td className="py-3.5 px-6 font-mono text-ink-2 whitespace-nowrap">
                       {new Date(log.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </td>
-                    <td className="py-3.5 px-4 font-semibold text-[#0F172A]">
-                      {log.student_name} <span className="font-mono font-normal text-[#94A3B8]">({log.roll_no})</span>
+                    <td className="py-3.5 px-4 font-semibold text-ink">
+                      {log.student_name} <span className="font-mono font-normal text-ink-4">({log.roll_no})</span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-[#475569]">{log.machine_id || '—'}</td>
-                    <td className="py-3.5 px-4 text-[#475569]">{log.notes || 'Gate scan'}</td>
+                    <td className="py-3.5 px-4 font-mono text-ink-2">{log.machine_id || '—'}</td>
+                    <td className="py-3.5 px-4 text-ink-2">{log.notes || 'Gate scan'}</td>
                     <td className="py-3.5 px-6">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${
                           log.status === 'AUTHORIZED'
-                            ? 'bg-[#DCFCE7] text-[#15803D]'
-                            : 'bg-[#FEE2E2] text-[#DC2626]'
+                            ? 'bg-ok-soft text-ok'
+                            : 'bg-bad-soft text-bad'
                         }`}
                       >
                         {log.status === 'AUTHORIZED' ? 'Success' : 'Rejected'}

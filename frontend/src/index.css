@@ -2,20 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
+/* FairLab palette. RGB triplets so Tailwind opacity modifiers work.
+   Cool grey-green paper, green-black ink, one lab-teal accent. Status colours
+   are reserved for state (free / pending / error), never for decoration. */
+:root {
+  --paper: 243 245 242;        /* #F3F5F2 */
+  --surface: 255 255 255;
+  --sunk: 236 240 236;         /* #ECF0EC */
+  --ink: 23 32 28;             /* #17201C */
+  --ink-2: 58 71 65;           /* #3A4741 */
+  --ink-3: 92 106 99;          /* #5C6A63 */
+  --ink-4: 138 151 144;        /* #8A9790 */
+  --line: 220 226 221;         /* #DCE2DD */
+  --line-strong: 194 203 197;  /* #C2CBC5 */
+  --accent: 14 110 98;         /* #0E6E62 lab teal */
+  --accent-strong: 9 82 73;    /* #095249 */
+  --accent-soft: 226 241 236;  /* #E2F1EC */
+  --accent-line: 163 208 195;  /* #A3D0C3 */
+  --ok: 36 112 52;             /* #247034 */
+  --ok-strong: 52 150 74;      /* #34964A */
+  --ok-soft: 231 243 231;      /* #E7F3E7 */
+  --ok-line: 178 216 180;      /* #B2D8B4 */
+  --warn: 150 86 8;            /* #965608 */
+  --warn-strong: 219 145 31;   /* #DB911F */
+  --warn-soft: 253 243 222;    /* #FDF3DE */
+  --warn-line: 240 205 140;    /* #F0CD8C */
+  --bad: 178 40 32;            /* #B22820 */
+  --bad-soft: 252 235 232;     /* #FCEBE8 */
+  --bad-line: 241 190 183;     /* #F1BEB7 */
+  --night: 23 32 28;           /* dark surfaces reuse ink */
+  --night-2: 40 52 46;
+}
+
 @layer base {
   html {
-    background-color: #F6F7FB;
-    color: #0F172A;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: rgb(var(--paper));
+    color: rgb(var(--ink));
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
   }
-
   body {
     margin: 0;
-    background-color: #F6F7FB;
-    color: #0F172A;
+    background-color: rgb(var(--paper));
+    color: rgb(var(--ink));
+    font-size: 15px;
+    line-height: 1.5;
   }
+  h1, h2, h3 { letter-spacing: -0.01em; text-wrap: balance; }
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 4px; }
+  button, [role='button'], a { touch-action: manipulation; }
+  input, select, textarea { font-size: max(16px, 1em); } /* stops iOS zoom-on-focus */
+  ::selection { background: rgb(var(--accent) / 0.18); }
 }
 
 .material-symbols-outlined {
@@ -23,35 +62,24 @@
   vertical-align: middle;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
+.tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* Figma-exact Flat Card primitive */
+/* Card primitive: a border, no shadow. */
 .fl-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  background-color: rgb(var(--surface));
+  border: 1px solid rgb(var(--line));
+  border-radius: 10px;
 }
 
-/* Subtle custom scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
-}
+/* Wide tables scroll inside their card instead of widening the page. */
+.fl-card table { min-width: 100%; }
 
-/* Reduced motion */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(var(--line-strong)); border-radius: 9999px; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.scrollbar-none { scrollbar-width: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -60,22 +88,12 @@
   }
 }
 
-/* Printable QR Pass isolation */
+/* Printable QR pass */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  #printable-pass-card,
-  #printable-pass-card * {
-    visibility: visible;
-  }
+  body * { visibility: hidden; }
+  #printable-pass-card, #printable-pass-card * { visibility: visible; }
   #printable-pass-card {
-    position: fixed;
-    left: 50%;
-    top: 24px;
-    transform: translateX(-50%);
-    width: 360px;
-    box-shadow: none !important;
-    border: 1px solid #CBD5E1 !important;
+    position: fixed; left: 50%; top: 24px; transform: translateX(-50%);
+    width: 360px; box-shadow: none !important; border: 1px solid #C2CBC5 !important;
   }
 }

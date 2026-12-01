@@ -275,11 +275,11 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
 
   const renderBadge = (status) => {
     const s = (status || '').toUpperCase();
-    if (s === 'CONFIRMED' || s === 'CHECKED_IN') return { label: s === 'CHECKED_IN' ? 'Checked in' : 'Confirmed', cls: 'bg-[#DCFCE7] text-[#15803D]' };
-    if (s === 'QUEUED' || s === 'PENDING') return { label: 'Pending', cls: 'bg-[#FEF3C7] text-[#B45309]' };
-    if (s === 'COMPLETED') return { label: 'Completed', cls: 'bg-[#F1F5F9] text-[#475569]' };
-    if (s === 'WAITLISTED' || s === 'NO_SHOW') return { label: s === 'NO_SHOW' ? 'No-show' : 'Not allocated', cls: 'bg-[#FEE2E2] text-[#DC2626]' };
-    return { label: 'Cancelled', cls: 'bg-[#F1F5F9] text-[#64748B]' };
+    if (s === 'CONFIRMED' || s === 'CHECKED_IN') return { label: s === 'CHECKED_IN' ? 'Checked in' : 'Confirmed', cls: 'bg-ok-soft text-ok' };
+    if (s === 'QUEUED' || s === 'PENDING') return { label: 'Pending', cls: 'bg-warn-soft text-warn' };
+    if (s === 'COMPLETED') return { label: 'Completed', cls: 'bg-sunk text-ink-2' };
+    if (s === 'WAITLISTED' || s === 'NO_SHOW') return { label: s === 'NO_SHOW' ? 'No-show' : 'Not allocated', cls: 'bg-bad-soft text-bad' };
+    return { label: 'Cancelled', cls: 'bg-sunk text-ink-3' };
   };
 
   return (
@@ -287,10 +287,10 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+          <h1 className="text-[26px] font-bold tracking-tight text-ink leading-tight">
             My bookings
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1">
+          <p className="text-[13px] text-ink-3 mt-1">
             Confirmed reservations, requests and QR passes
           </p>
         </div>
@@ -298,18 +298,17 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
         <button
           type="button"
           onClick={onNavigateToBook}
-          className="h-10 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs shadow-brand transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto"
+          className="h-10 px-4 rounded-xl bg-accent hover:bg-accent-strong text-white font-semibold text-xs shadow-brand transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto"
         >
           <span className="material-symbols-outlined text-[17px]">add</span>
-          <span>New booking request</span>
+          <span>Book a seat</span>
         </button>
       </div>
 
-      {/* Filter Pills (Exact 04_student_my_bookings.png) */}
       <div className="flex flex-wrap items-center gap-2">
         {[
-          { id: 'UPCOMING', label: `Upcoming · ${counts.UPCOMING}` },
-          { id: 'PENDING', label: `Pending · ${counts.PENDING}` },
+          { id: 'UPCOMING', label: `Upcoming (${counts.UPCOMING})` },
+          { id: 'PENDING', label: `Waiting (${counts.PENDING})` },
           { id: 'PAST', label: 'Past' },
           { id: 'CANCELLED', label: 'Cancelled' }
         ].map(tab => {
@@ -321,8 +320,8 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
               onClick={() => handleFilterChange(tab.id)}
               className={`h-8 px-4 rounded-full text-xs font-semibold transition-colors ${
                 active
-                  ? 'bg-[#4F46E5] text-white'
-                  : 'bg-white border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A]'
+                  ? 'bg-accent text-white'
+                  : 'bg-white border border-line text-ink-2 hover:text-ink'
               }`}
             >
               {tab.label}
@@ -335,8 +334,8 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
         <div
           className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between ${
             banner.type === 'success'
-              ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D]'
-              : 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]'
+              ? 'bg-ok-soft border-ok-line text-ok'
+              : 'bg-bad-soft border-bad-line text-bad'
           }`}
         >
           <span>{banner.text}</span>
@@ -349,24 +348,58 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
       {/* Main Split: Reservations Table (8 cols) + QR Access Pass (4 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         <section className="xl:col-span-8 fl-card overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#F1F5F9]">
-            <h2 className="text-[14px] font-bold text-[#0F172A]">Reservations</h2>
+          <div className="px-6 py-4 border-b border-sunk">
+            <h2 className="text-[14px] font-bold text-ink">Reservations</h2>
           </div>
 
           {loading ? (
             <div className="p-6 space-y-3">
               {[1, 2, 3].map(i => (
-                <div key={i} className="h-12 rounded-xl bg-[#F1F5F9] animate-pulse" />
+                <div key={i} className="h-12 rounded-xl bg-sunk animate-pulse" />
               ))}
             </div>
           ) : visibleRows.length === 0 ? (
-            <div className="py-14 text-center text-xs text-[#64748B]">
+            <div className="py-14 text-center text-xs text-ink-3">
               No reservations found in this filter.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Phones: one stacked row per booking instead of a sideways-scrolling table. */}
+            <ul className="sm:hidden divide-y divide-line">
+              {visibleRows.map(row => {
+                const badge = renderBadge(row.status);
+                const isSelected = selectedBookingId === row.id;
+                return (
+                  <li key={row.id} className={isSelected ? 'bg-accent-soft/60' : ''}>
+                    <div
+                      role={row.kind === 'BOOKING' ? 'button' : undefined}
+                      tabIndex={row.kind === 'BOOKING' ? 0 : undefined}
+                      onClick={() => handleSelectRow(row)}
+                      onKeyDown={e => { if (row.kind === 'BOOKING' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleSelectRow(row); } }}
+                      className="px-4 py-3 flex items-start justify-between gap-3 min-h-[56px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono font-semibold text-[14px] text-ink">{row.workstation}</div>
+                        <div className="text-[13px] text-ink-2 tabular-nums mt-0.5">{formatShort(row.date)}, {row.start}–{row.end}</div>
+                        {row.kind === 'BOOKING' && row.checkInBy && row.checkInBy !== '—' && (
+                          <div className="text-[12px] text-ink-3 mt-0.5">Check in by {row.checkInBy}</div>
+                        )}
+                      </div>
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${badge.cls}`}>{badge.label}</span>
+                        {row.kind === 'REQUEST' && (
+                          <button type="button" onClick={e => { e.stopPropagation(); handleWithdrawRequest(row.id); }}
+                            className="min-h-[32px] text-bad font-semibold text-[13px] hover:underline">Withdraw</button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-[11px] font-medium text-[#94A3B8] border-b border-[#F1F5F9]">
+                <thead className="text-[12px] font-medium text-ink-4 border-b border-sunk">
                   <tr>
                     <th className="py-3 px-6 font-medium">Workstation</th>
                     <th className="py-3 px-4 font-medium">Date</th>
@@ -375,7 +408,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                     <th className="py-3 px-6 font-medium">Check-in by</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
+                <tbody className="divide-y divide-sunk">
                   {visibleRows.map(row => {
                     const badge = renderBadge(row.status);
                     const isSelected = selectedBookingId === row.id;
@@ -385,19 +418,19 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                         onClick={() => handleSelectRow(row)}
                         className={`transition-colors ${
                           row.kind === 'BOOKING' ? 'cursor-pointer' : ''
-                        } ${isSelected ? 'bg-[#EEF2FF]/60' : 'hover:bg-[#F8FAFC]'}`}
+                        } ${isSelected ? 'bg-accent-soft/60' : 'hover:bg-sunk'}`}
                       >
-                        <td className="py-4 px-6 font-bold text-[#0F172A] font-mono">{row.workstation}</td>
-                        <td className="py-4 px-4 text-[#475569] whitespace-nowrap">{formatShort(row.date)}</td>
-                        <td className="py-4 px-4 text-[#475569] font-mono tabular-nums whitespace-nowrap">
+                        <td className="py-4 px-6 font-bold text-ink font-mono">{row.workstation}</td>
+                        <td className="py-4 px-4 text-ink-2 whitespace-nowrap">{formatShort(row.date)}</td>
+                        <td className="py-4 px-4 text-ink-2 font-mono tabular-nums whitespace-nowrap">
                           {row.start} – {row.end}
                         </td>
                         <td className="py-4 px-4">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}`}>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${badge.cls}`}>
                             {badge.label}
                           </span>
                         </td>
-                        <td className="py-4 px-6 text-[#475569] font-mono tabular-nums">
+                        <td className="py-4 px-6 text-ink-2 font-mono tabular-nums">
                           {row.kind === 'REQUEST' ? (
                             <button
                               type="button"
@@ -405,7 +438,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                                 e.stopPropagation();
                                 handleWithdrawRequest(row.id);
                               }}
-                              className="text-[#DC2626] hover:underline font-sans font-semibold text-[11px]"
+                              className="text-bad hover:underline font-sans font-semibold text-[12px]"
                             >
                               Withdraw
                             </button>
@@ -419,6 +452,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
 
@@ -432,9 +466,9 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
           {isPassDisplayable ? (
             <>
               <div>
-                <h2 className="text-[14px] font-bold text-[#0F172A]">QR access pass</h2>
-                <p className="text-xs text-[#64748B] mt-0.5 font-mono">
-                  {activePass.machine_id} · {formatShort(activePass.booking_date)} · {activePass.start_time} – {activePass.end_time}
+                <h2 className="text-[14px] font-bold text-ink">QR access pass</h2>
+                <p className="text-xs text-ink-3 mt-0.5 font-mono">
+                  {activePass.machine_id}, {formatShort(activePass.booking_date)}, {activePass.start_time}–{activePass.end_time}
                 </p>
 
                 <div className="my-7 flex flex-col items-center justify-center">
@@ -442,13 +476,13 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                     role="button"
                     tabIndex={0}
                     onDoubleClick={() => setIsQrMaximized(true)}
-                    className="relative group w-44 h-44 rounded-2xl border-2 border-[#E5E7EB] bg-white p-3 flex items-center justify-center shadow-sm cursor-zoom-in hover:border-[#4F46E5] hover:shadow-md transition-all select-none"
+                    className="relative group w-44 h-44 rounded-2xl border-2 border-line bg-white p-3 flex items-center justify-center shadow-sm cursor-zoom-in hover:border-accent hover:shadow-md transition-all select-none"
                     title="Double-click to maximize QR pass"
                   >
                     {activePass.qrDataUrl ? (
                       <img src={activePass.qrDataUrl} alt="Signed QR Pass" className="w-full h-full object-contain pointer-events-none" />
                     ) : (
-                      <span className="material-symbols-outlined text-[64px] text-[#0F172A]">qr_code_2</span>
+                      <span className="material-symbols-outlined text-[64px] text-ink">qr_code_2</span>
                     )}
 
                     <button
@@ -457,7 +491,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                         e.stopPropagation();
                         setIsQrMaximized(true);
                       }}
-                      className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-[#0F172A]/70 hover:bg-[#4F46E5] text-white flex items-center justify-center opacity-70 group-hover:opacity-100 transition-opacity"
+                      className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-ink/70 hover:bg-accent text-white flex items-center justify-center opacity-70 group-hover:opacity-100 transition-opacity"
                       title="Maximize QR pass"
                     >
                       <span className="material-symbols-outlined text-[16px]">fullscreen</span>
@@ -466,7 +500,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                   <button
                     type="button"
                     onClick={() => setIsQrMaximized(true)}
-                    className="text-[11px] text-[#64748B] hover:text-[#4F46E5] flex items-center gap-1 mt-2 transition-colors cursor-pointer"
+                    className="text-[12px] text-ink-3 hover:text-accent flex items-center gap-1 mt-2 transition-colors cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[14px]">zoom_in</span>
                     <span>Double-click to maximize</span>
@@ -474,29 +508,29 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                 </div>
 
                 <div className="space-y-4 text-xs">
-                  <div className="flex items-center justify-between py-2 border-b border-[#F1F5F9]">
-                    <span className="text-[#64748B]">Status</span>
-                    <strong className="text-[#0F172A] font-semibold">
+                  <div className="flex items-center justify-between py-2 border-b border-sunk">
+                    <span className="text-ink-3">Status</span>
+                    <strong className="text-ink font-semibold">
                       {activePass.booking_status === 'CHECKED_IN' || activePass.status === 'CHECKED_IN'
-                        ? 'Checked in · active'
+                        ? 'Checked in'
                         : activePass.booking_status === 'COMPLETED' || activePass.status === 'USED'
                         ? 'Completed'
                         : activePass.booking_status === 'CANCELLED' || activePass.status === 'REVOKED'
                         ? 'Cancelled'
                         : activePass.booking_status === 'NO_SHOW' || activePass.status === 'EXPIRED'
                         ? 'No-show / expired'
-                        : 'Valid · unused'}
+                        : 'Valid, not yet used'}
                     </strong>
                   </div>
-                  <div className="flex items-center justify-between py-2 border-b border-[#F1F5F9]">
-                    <span className="text-[#64748B]">Check-in window</span>
-                    <strong className="text-[#0F172A] font-mono tabular-nums">
+                  <div className="flex items-center justify-between py-2 border-b border-sunk">
+                    <span className="text-ink-3">Check-in window</span>
+                    <strong className="text-ink font-mono tabular-nums">
                       {addMinutes(activePass.start_time, -15)} – {addMinutes(activePass.start_time, 15)}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between py-2">
-                    <span className="text-[#64748B]">Token</span>
-                    <strong className="text-[#0F172A] font-semibold">Single-use, no personal data</strong>
+                    <span className="text-ink-3">Token</span>
+                    <strong className="text-ink font-semibold">Single-use, no personal data</strong>
                   </div>
                 </div>
               </div>
@@ -506,7 +540,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                   <button
                     type="button"
                     onClick={handleOpenInGateDesk}
-                    className="w-full h-10 rounded-xl bg-[#10B981] hover:bg-[#059669] text-white font-semibold text-xs shadow-brand flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full h-10 rounded-xl bg-ok-strong hover:bg-ok text-white font-semibold text-xs shadow-brand flex items-center justify-center gap-1.5 transition-colors"
                     title="Verify this digital pass at the physical Lab L-106 Turnstile Gate Scanner"
                   >
                     <span className="material-symbols-outlined text-[16px]">qr_code_scanner</span>
@@ -516,7 +550,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                 <button
                   type="button"
                   onClick={handleDownloadPass}
-                  className="w-full h-10 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs shadow-brand transition-colors"
+                  className="w-full h-10 rounded-xl bg-accent hover:bg-accent-strong text-white font-semibold text-xs shadow-brand transition-colors"
                 >
                   Download pass
                 </button>
@@ -524,7 +558,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                   <button
                     type="button"
                     onClick={() => handleCancelBooking(activePass.booking_id)}
-                    className="w-full h-10 rounded-xl bg-white hover:bg-[#FEF2F2] border border-[#E5E7EB] hover:border-[#FECACA] text-[#0F172A] hover:text-[#DC2626] font-semibold text-xs transition-colors"
+                    className="w-full h-10 rounded-xl bg-white hover:bg-bad-soft border border-line hover:border-bad-line text-ink hover:text-bad font-semibold text-xs transition-colors"
                   >
                     Cancel reservation
                   </button>
@@ -533,17 +567,17 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
             </>
           ) : (
             <div className="flex flex-col items-center justify-center h-full py-12 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center mb-3">
+              <div className="w-12 h-12 rounded-2xl bg-accent-soft text-accent flex items-center justify-center mb-3">
                 <span className="material-symbols-outlined text-[24px]">qr_code_2</span>
               </div>
-              <h3 className="text-sm font-bold text-[#0F172A]">No active QR pass</h3>
-              <p className="text-xs text-[#64748B] mt-1 mb-5 max-w-[240px]">
+              <h3 className="text-sm font-bold text-ink">No active QR pass</h3>
+              <p className="text-xs text-ink-3 mt-1 mb-5 max-w-[240px]">
                 Book a workstation to receive a single-use HMAC-SHA256 entry pass.
               </p>
               <button
                 type="button"
                 onClick={onNavigateToBook}
-                className="h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs"
+                className="h-9 px-4 rounded-xl bg-accent hover:bg-accent-strong text-white font-semibold text-xs"
               >
                 Book workstation
               </button>
@@ -558,39 +592,39 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
           role="dialog"
           aria-modal="true"
           onClick={() => setIsQrMaximized(false)}
-          className="fixed inset-0 z-50 bg-[#0F172A]/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
           <div
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={() => setIsQrMaximized(false)}
-            className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-[#E2E8F0] relative text-center flex flex-col items-center select-none"
+            className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-line relative text-center flex flex-col items-center select-none"
           >
             {/* Close button */}
             <button
               type="button"
               onClick={() => setIsQrMaximized(false)}
-              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] flex items-center justify-center transition-colors"
+              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-sunk hover:bg-line text-ink-2 flex items-center justify-center transition-colors"
               title="Close (Esc)"
             >
               <span className="material-symbols-outlined text-[20px]">close</span>
             </button>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EEF2FF] text-[#4F46E5] text-xs font-bold uppercase tracking-wider mb-2">
-              <span className="w-2 h-2 rounded-full bg-[#4F46E5]" />
-              IIT Bhilai · Lab L-106 Pass
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-soft text-accent text-xs font-bold mb-2">
+              <span className="w-2 h-2 rounded-full bg-accent" />
+              Lab L-106 entry pass
             </div>
 
-            <h3 className="text-2xl font-black text-[#0F172A] tracking-tight font-mono">
+            <h3 className="text-2xl font-black text-ink tracking-tight font-mono">
               {activePass.machine_id}
             </h3>
-            <p className="text-xs text-[#64748B] mt-0.5 font-medium">
-              {formatShort(activePass.booking_date)} · {activePass.start_time} – {activePass.end_time}
+            <p className="text-xs text-ink-3 mt-0.5 font-medium">
+              {formatShort(activePass.booking_date)}, {activePass.start_time}–{activePass.end_time}
             </p>
 
             {/* High-Resolution QR Container */}
             <div
               onDoubleClick={() => setIsQrMaximized(false)}
-              className="my-5 p-4 sm:p-5 bg-white rounded-3xl border-2 border-[#0F172A] shadow-lg flex items-center justify-center w-64 h-64 sm:w-80 sm:h-80 max-w-[78vw] max-h-[78vw] cursor-zoom-out"
+              className="my-5 p-4 sm:p-5 bg-white rounded-3xl border-2 border-ink shadow-lg flex items-center justify-center w-64 h-64 sm:w-80 sm:h-80 max-w-[78vw] max-h-[78vw] cursor-zoom-out"
               title="Double-click to minimize"
             >
               {activePass.qrDataUrl ? (
@@ -600,20 +634,20 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                   className="w-full h-full object-contain"
                 />
               ) : (
-                <span className="material-symbols-outlined text-[96px] text-[#0F172A]">qr_code_2</span>
+                <span className="material-symbols-outlined text-[96px] text-ink">qr_code_2</span>
               )}
             </div>
 
-            <div className="w-full bg-[#F8FAFC] rounded-2xl p-3 border border-[#E2E8F0] text-xs space-y-1.5">
+            <div className="w-full bg-sunk rounded-2xl p-3 border border-line text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[#64748B]">Check-in window:</span>
-                <span className="font-mono font-bold text-[#0F172A]">
+                <span className="text-ink-3">Check-in window:</span>
+                <span className="font-mono font-bold text-ink">
                   {addMinutes(activePass.start_time, -15)} – {addMinutes(activePass.start_time, 15)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#64748B]">Pass ID:</span>
-                <span className="font-mono text-[11px] font-semibold text-[#475569]">
+                <span className="text-ink-3">Pass ID:</span>
+                <span className="font-mono text-[12px] font-semibold text-ink-2">
                   {activePass.booking_id}
                 </span>
               </div>
@@ -627,7 +661,7 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
                     setIsQrMaximized(false);
                     handleOpenInGateDesk();
                   }}
-                  className="flex-1 h-11 rounded-xl bg-[#10B981] hover:bg-[#059669] text-white font-semibold text-xs shadow-brand flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 h-11 rounded-xl bg-ok-strong hover:bg-ok text-white font-semibold text-xs shadow-brand flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <span className="material-symbols-outlined text-[16px]">qr_code_scanner</span>
                   <span>Verify Gate</span>
@@ -636,15 +670,15 @@ export default function StudentMyBookingsView({ onNavigateToBook, onNavigate }) 
               <button
                 type="button"
                 onClick={handleDownloadPass}
-                className="flex-1 h-11 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs shadow-brand flex items-center justify-center gap-1.5 transition-colors"
+                className="flex-1 h-11 rounded-xl bg-accent hover:bg-accent-strong text-white font-semibold text-xs shadow-brand flex items-center justify-center gap-1.5 transition-colors"
               >
                 <span className="material-symbols-outlined text-[16px]">download</span>
                 <span>Download</span>
               </button>
             </div>
 
-            <p className="text-[11px] text-[#94A3B8] mt-3">
-              Press <kbd className="px-1.5 py-0.5 rounded bg-[#F1F5F9] font-mono text-[10px]">Esc</kbd> or double-click to minimize
+            <p className="text-[12px] text-ink-4 mt-3">
+              Press <kbd className="px-1.5 py-0.5 rounded bg-sunk font-mono text-[12px]">Esc</kbd> or double-click to minimize
             </p>
           </div>
         </div>

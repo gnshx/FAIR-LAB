@@ -48,7 +48,7 @@ export default function StudentFairnessView() {
   if (history.length > 0) {
     [...history].reverse().slice(-5).forEach((h, idx) => {
       chartBars.push({
-        label: h.demand_level === 'HIGH_DEMAND' ? `Session ${idx + 1} · high demand` : `Session ${idx + 1}`,
+        label: h.demand_level === 'HIGH_DEMAND' ? `Session ${idx + 1} (high demand)` : `Session ${idx + 1}`,
         value: Number(h.score_after ?? score),
         isPeak: h.demand_level === 'HIGH_DEMAND'
       });
@@ -60,63 +60,62 @@ export default function StudentFairnessView() {
   const tierLabel = score >= 85 ? 'Normal tier' : score > minFloor ? 'Moderate tier' : 'At floor';
   const tierCls =
     score >= 85
-      ? 'bg-[#EEF2FF] text-[#4F46E5]'
+      ? 'bg-accent-soft text-accent'
       : score > minFloor
-      ? 'bg-[#FEF3C7] text-[#B45309]'
-      : 'bg-[#FEE2E2] text-[#DC2626]';
+      ? 'bg-warn-soft text-warn'
+      : 'bg-bad-soft text-bad';
 
   return (
     <div className="flex flex-col w-full gap-6">
       {/* Header */}
       <div>
-        <h1 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+        <h1 className="text-[26px] font-bold tracking-tight text-ink leading-tight">
           Fairness score
         </h1>
-        <p className="text-[13px] text-[#64748B] mt-1">
+        <p className="text-[13px] text-ink-3 mt-1">
           How your priority is calculated and how it changes
         </p>
       </div>
 
-      {/* Top 3 KPI Cards (Exact 05_student_fairness_score.png) */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="fl-card p-5">
-          <span className="text-xs text-[#64748B]">Priority score</span>
+          <span className="text-xs text-ink-3">Priority score</span>
           {loading ? (
-            <div className="h-9 w-16 bg-[#F1F5F9] rounded-lg animate-pulse mt-2" />
+            <div className="h-9 w-16 bg-sunk rounded-lg animate-pulse mt-2" />
           ) : (
-            <div className="text-[32px] font-bold text-[#0F172A] tabular-nums leading-tight mt-1.5">
+            <div className="text-[32px] font-bold text-ink tabular-nums leading-tight mt-1.5">
               {score}
             </div>
           )}
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold mt-2.5 ${tierCls}`}>
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold mt-2.5 ${tierCls}`}>
             {tierLabel}
           </span>
         </div>
 
         <div className="fl-card p-5">
-          <span className="text-xs text-[#64748B]">Allocations received</span>
+          <span className="text-xs text-ink-3">Allocations received</span>
           {loading ? (
-            <div className="h-9 w-16 bg-[#F1F5F9] rounded-lg animate-pulse mt-2" />
+            <div className="h-9 w-16 bg-sunk rounded-lg animate-pulse mt-2" />
           ) : (
-            <div className="text-[32px] font-bold text-[#0F172A] tabular-nums leading-tight mt-1.5">
+            <div className="text-[32px] font-bold text-ink tabular-nums leading-tight mt-1.5">
               {completedCount}
             </div>
           )}
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#15803D] mt-2.5">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-ok-soft text-ok mt-2.5">
             This semester
           </span>
         </div>
 
         <div className="fl-card p-5">
-          <span className="text-xs text-[#64748B]">Cumulative hours used</span>
+          <span className="text-xs text-ink-3">Cumulative hours used</span>
           {loading ? (
-            <div className="h-9 w-20 bg-[#F1F5F9] rounded-lg animate-pulse mt-2" />
+            <div className="h-9 w-20 bg-sunk rounded-lg animate-pulse mt-2" />
           ) : (
-            <div className="text-[32px] font-bold text-[#0F172A] tabular-nums leading-tight mt-1.5">
+            <div className="text-[32px] font-bold text-ink tabular-nums leading-tight mt-1.5">
               {fairness?.totalHoursUsed ?? 0} h
             </div>
           )}
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F1F5F9] text-[#64748B] mt-2.5">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-sunk text-ink-3 mt-2.5">
             {fairness?.highDemandHours ?? 0} h high-demand
           </span>
         </div>
@@ -127,8 +126,8 @@ export default function StudentFairnessView() {
         {/* Bar Chart Card */}
         <div className="xl:col-span-7 fl-card p-6 flex flex-col justify-between">
           <div>
-            <h2 className="text-[14px] font-bold text-[#0F172A]">Priority over completed sessions</h2>
-            <p className="text-xs font-mono text-[#64748B] mt-0.5">
+            <h2 className="text-[14px] font-bold text-ink">Priority over completed sessions</h2>
+            <p className="text-xs font-mono text-ink-3 mt-0.5">
               {peakRate > 0
                 ? `P = max(${minFloor}, ${baseScore} − ${normalRate}T − ${peakRate}H − Penalties)`
                 : `P = max(${minFloor}, ${baseScore} − ${normalRate}T − Penalties)`}
@@ -143,18 +142,18 @@ export default function StudentFairnessView() {
                   <div key={idx} className="flex flex-col items-center gap-2 h-full justify-end">
                     <span
                       className={`text-xs font-bold tabular-nums ${
-                        isLast ? 'text-[#4F46E5]' : 'text-[#0F172A]'
+                        isLast ? 'text-accent' : 'text-ink'
                       }`}
                     >
                       {bar.value}
                     </span>
                     <div
                       className={`w-12 sm:w-14 rounded-t-xl rounded-b-md transition-all duration-300 ${
-                        isLast ? 'bg-[#4F46E5]' : 'bg-[#C7D2FE]'
+                        isLast ? 'bg-accent' : 'bg-accent-line'
                       }`}
                       style={{ height: `${heightPct}%` }}
                     />
-                    <span className="text-[11px] text-[#64748B] text-center max-w-[110px] leading-tight">
+                    <span className="text-[12px] text-ink-3 text-center max-w-[110px] leading-tight">
                       {bar.label}
                     </span>
                   </div>
@@ -163,26 +162,26 @@ export default function StudentFairnessView() {
             </div>
           </div>
 
-          <div className="px-4 py-3 rounded-xl bg-[#EEF2FF] text-[#4338CA] text-xs font-medium">
+          <div className="px-4 py-3 rounded-xl bg-accent-soft text-accent-strong text-xs font-medium">
             Floor is {minFloor}, so no student is ever fully locked out of contested slots.
           </div>
         </div>
 
         {/* Session History Card */}
         <div className="xl:col-span-5 fl-card overflow-hidden flex flex-col">
-          <div className="px-6 py-4 border-b border-[#F1F5F9]">
-            <h2 className="text-[14px] font-bold text-[#0F172A]">Session history</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">Completed sessions only</p>
+          <div className="px-6 py-4 border-b border-sunk">
+            <h2 className="text-[14px] font-bold text-ink">Session history</h2>
+            <p className="text-xs text-ink-3 mt-0.5">Completed sessions only</p>
           </div>
 
           {history.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center p-10 text-center text-xs text-[#64748B]">
+            <div className="flex-1 flex items-center justify-center p-10 text-center text-xs text-ink-3">
               No completed sessions recorded yet this semester. Your score starts at {baseScore}.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-[11px] font-medium text-[#94A3B8] border-b border-[#F1F5F9]">
+                <thead className="text-[12px] font-medium text-ink-4 border-b border-sunk">
                   <tr>
                     <th className="py-3 px-5 font-medium">Seat</th>
                     <th className="py-3 px-3 font-medium">Hours</th>
@@ -190,27 +189,27 @@ export default function StudentFairnessView() {
                     <th className="py-3 px-5 font-medium text-right">Priority</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+                <tbody className="divide-y divide-sunk tabular-nums">
                   {history.map(h => (
-                    <tr key={h.allocation_id} className="hover:bg-[#F8FAFC]">
-                      <td className="py-3.5 px-5 font-semibold text-[#0F172A] font-mono">
+                    <tr key={h.allocation_id} className="hover:bg-sunk">
+                      <td className="py-3.5 px-5 font-semibold text-ink font-mono">
                         {h.machine_id || 'L-106'}
                       </td>
-                      <td className="py-3.5 px-3 text-[#475569] font-mono">
+                      <td className="py-3.5 px-3 text-ink-2 font-mono">
                         {h.duration_hours ?? 1}h
                       </td>
                       <td className="py-3.5 px-3">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${
                             h.demand_level === 'HIGH_DEMAND'
-                              ? 'bg-[#FEF3C7] text-[#B45309]'
-                              : 'bg-[#F1F5F9] text-[#475569]'
+                              ? 'bg-warn-soft text-warn'
+                              : 'bg-sunk text-ink-2'
                           }`}
                         >
                           {h.demand_level === 'HIGH_DEMAND' ? 'High demand' : 'Normal'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-5 text-right font-bold text-[#0F172A] font-mono">
+                      <td className="py-3.5 px-5 text-right font-bold text-ink font-mono">
                         {h.score_after}
                       </td>
                     </tr>

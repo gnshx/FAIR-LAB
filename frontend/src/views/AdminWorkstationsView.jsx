@@ -2,6 +2,27 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 
+function formatGiB(bytes) {
+  const value = Number(bytes);
+  return Number.isFinite(value) && value >= 0 ? `${(value / 1024 ** 3).toFixed(1)} GiB` : '—';
+}
+
+function getGpuSample(inventory) {
+  const line = Array.isArray(inventory?.gpu_telemetry)
+    ? inventory.gpu_telemetry.find(value => typeof value === 'string' && value.trim())
+    : null;
+  if (!line) return null;
+  const fields = line.split(',').map(value => value.trim());
+  if (fields.length < 7) return null;
+  return {
+    model: fields[1] || 'GPU',
+    utilization: fields[3] || 'N/A',
+    memoryUsed: fields[4] || 'N/A',
+    memoryTotal: fields[5] || 'N/A',
+    temperature: fields[6] || 'N/A'
+  };
+}
+
 export default function AdminWorkstationsView() {
   const { currentUser, profile } = useAuth();
   const { subscribe } = useSocket();
@@ -163,40 +184,39 @@ export default function AdminWorkstationsView() {
   }[state] || state);
 
   const endpointStateClass = state => ({
-    Healthy: 'bg-[#DCFCE7] text-[#15803D]',
-    'Matches baseline': 'bg-[#DCFCE7] text-[#15803D]',
-    Changed: 'bg-[#FEE2E2] text-[#DC2626]',
-    Degraded: 'bg-[#FEF3C7] text-[#B45309]',
-    Stale: 'bg-[#FEF3C7] text-[#B45309]',
-    'Needs approval': 'bg-[#FEF3C7] text-[#B45309]',
-    'Never seen': 'bg-[#F1F5F9] text-[#64748B]',
-    'No inventory': 'bg-[#F1F5F9] text-[#64748B]'
-  }[state] || 'bg-[#F1F5F9] text-[#64748B]');
+    Healthy: 'bg-ok-soft text-ok',
+    'Matches baseline': 'bg-ok-soft text-ok',
+    Changed: 'bg-bad-soft text-bad',
+    Degraded: 'bg-warn-soft text-warn',
+    Stale: 'bg-warn-soft text-warn',
+    'Needs approval': 'bg-warn-soft text-warn',
+    'Never seen': 'bg-sunk text-ink-3',
+    'No inventory': 'bg-sunk text-ink-3'
+  }[state] || 'bg-sunk text-ink-3');
 
   return (
     <div className="flex flex-col w-full gap-5">
-      {/* Header Row (Exact 09_admin_workstations.png) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+          <h1 className="text-[26px] font-bold tracking-tight text-ink leading-tight">
             Workstations
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1">
-            {counts.total || 84} systems · inventory, availability &amp; maintenance windows
+          <p className="text-[13px] text-ink-3 mt-1">
+            {counts.total || 84} workstations: hardware, availability and maintenance
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setFilter('ATTENTION')}
-          className="h-10 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs shadow-brand transition-colors self-start sm:self-auto"
+          className="h-10 px-4 rounded-xl bg-accent hover:bg-accent-strong text-white font-semibold text-xs shadow-brand transition-colors self-start sm:self-auto"
         >
           View maintenance ({counts.attention})
         </button>
       </div>
 
       {!isAdmin && (
-        <div className="px-4 py-3 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-xs text-[#92400E]">
+        <div className="px-4 py-3 rounded-xl bg-warn-soft border border-warn-line text-xs text-warn">
           Read-only view: switch to <strong>Dr. A. K. Sharma (Admin)</strong> from the bottom-left profile menu to toggle maintenance states.
         </div>
       )}
@@ -205,8 +225,8 @@ export default function AdminWorkstationsView() {
         <div
           className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between ${
             banner.type === 'success'
-              ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D]'
-              : 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]'
+              ? 'bg-ok-soft border-ok-line text-ok'
+              : 'bg-bad-soft border-bad-line text-bad'
           }`}
         >
           <span>{banner.text}</span>
@@ -220,14 +240,14 @@ export default function AdminWorkstationsView() {
         <section className="flex flex-col gap-4" aria-labelledby="endpoint-fleet-title">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="endpoint-fleet-title" className="text-[18px] font-bold text-[#0F172A]">Registered endpoint fleet</h2>
-              <p className="mt-1 text-xs text-[#64748B]">Heartbeat, approved inventory, incidents and booked lab time</p>
+              <h2 id="endpoint-fleet-title" className="text-[18px] font-bold text-ink">Registered endpoint fleet</h2>
+              <p className="mt-1 text-xs text-ink-3">Heartbeat, approved inventory, incidents and booked lab time</p>
             </div>
             <button
               type="button"
               onClick={fetchEndpoints}
               disabled={endpointsLoading}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink-2 hover:bg-sunk disabled:opacity-60"
               title="Refresh registered endpoint data"
             >
               <span className="material-symbols-outlined text-[16px]">refresh</span>
@@ -236,27 +256,27 @@ export default function AdminWorkstationsView() {
           </div>
 
           {endpointError && (
-            <div role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]">
+            <div role="alert" className="rounded-lg border border-bad-line bg-bad-soft px-4 py-3 text-xs text-bad">
               {endpointError}
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="fl-card p-4">
-              <span className="text-xs text-[#64748B]">Registered agents</span>
-              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]">{endpointStats.registered}</div>
+              <span className="text-xs text-ink-3">Registered agents</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-ink">{endpointStats.registered}</div>
             </div>
             <div className="fl-card p-4">
-              <span className="text-xs text-[#64748B]">Fresh heartbeats</span>
-              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]">{endpointStats.fresh}</div>
+              <span className="text-xs text-ink-3">Fresh heartbeats</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-ink">{endpointStats.fresh}</div>
             </div>
             <div className="fl-card p-4">
-              <span className="text-xs text-[#64748B]">Open incidents</span>
-              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]">{endpointStats.incidents}</div>
+              <span className="text-xs text-ink-3">Open incidents</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-ink">{endpointStats.incidents}</div>
             </div>
             <div className="fl-card p-4">
-              <span className="text-xs text-[#64748B]">Booked hours today</span>
-              <div className="mt-1 text-2xl font-bold tabular-nums text-[#0F172A]" title="Sum of scheduled booking durations, not measured GPU execution time">
+              <span className="text-xs text-ink-3">Booked hours today</span>
+              <div className="mt-1 text-2xl font-bold tabular-nums text-ink" title="Sum of scheduled booking durations, not measured GPU execution time">
                 {(endpointStats.bookedMinutes / 60).toFixed(1)}
               </div>
             </div>
@@ -264,59 +284,86 @@ export default function AdminWorkstationsView() {
 
           <div className="fl-card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-xs">
-                <thead className="border-b border-[#F1F5F9] bg-white text-[11px] font-medium text-[#94A3B8]">
+              <table className="w-full min-w-[1180px] text-left text-xs">
+                <thead className="border-b border-sunk bg-white text-[12px] font-medium text-ink-4">
                   <tr>
                     <th className="px-5 py-3 font-medium">Workstation</th>
                     <th className="px-4 py-3 font-medium">OS / agent</th>
+                    <th className="px-4 py-3 font-medium">CPU / memory</th>
+                    <th className="px-4 py-3 font-medium">GPU telemetry</th>
                     <th className="px-4 py-3 font-medium">Heartbeat</th>
                     <th className="px-4 py-3 text-right font-medium">Booked hours</th>
                     <th className="px-4 py-3 text-right font-medium">Sessions</th>
-                    <th className="px-4 py-3 text-right font-medium">Events · 24h</th>
+                    <th className="px-4 py-3 text-right font-medium">Events (24 h)</th>
                     <th className="px-4 py-3 text-right font-medium">Incidents</th>
                     <th className="px-5 py-3 font-medium">Inventory baseline</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+                <tbody className="divide-y divide-sunk tabular-nums">
                   {endpointsLoading && endpoints.length === 0 ? (
-                    <tr><td colSpan="8" className="px-5 py-8 text-center text-[#64748B]">Loading registered endpoints…</td></tr>
+                    <tr><td colSpan="10" className="px-5 py-8 text-center text-ink-3">Loading registered endpoints…</td></tr>
                   ) : endpoints.length === 0 ? (
-                    <tr><td colSpan="8" className="px-5 py-8 text-center text-[#64748B]">No endpoints have registered.</td></tr>
+                    <tr><td colSpan="10" className="px-5 py-8 text-center text-ink-3">No endpoints have registered.</td></tr>
                   ) : endpoints.map(endpoint => {
                     const heartbeat = heartbeatLabel(endpoint);
                     const inventory = inventoryLabel(endpoint.inventory_state);
+                    const observation = endpoint.latest_inventory || {};
+                    const gpu = getGpuSample(observation);
+                    const memoryTotal = Number(observation.memory_bytes);
+                    const memoryAvailable = Number(observation.memory_available_bytes);
+                    const memoryUsed = Number.isFinite(memoryTotal) && Number.isFinite(memoryAvailable)
+                      ? Math.max(0, memoryTotal - memoryAvailable)
+                      : null;
                     const seenAt = Date.parse(endpoint.last_seen_at || '');
                     const seenText = Number.isFinite(seenAt)
                       ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(seenAt)
                       : '—';
                     return (
-                      <tr key={endpoint.workstation_id} className="hover:bg-[#F8FAFC]">
+                      <tr key={endpoint.workstation_id} className="hover:bg-sunk">
                         <td className="px-5 py-3.5">
-                          <div className="font-mono font-bold text-[#0F172A]">{endpoint.workstation_id}</div>
-                          <div className="mt-0.5 text-[11px] text-[#64748B]">{endpoint.hostname}</div>
+                          <div className="font-mono font-bold text-ink">{endpoint.workstation_id}</div>
+                          <div className="mt-0.5 text-[12px] text-ink-3">{endpoint.hostname}</div>
                         </td>
-                        <td className="px-4 py-3.5 text-[#475569]">
+                        <td className="px-4 py-3.5 text-ink-2">
                           <div>Ubuntu {endpoint.os_version || '—'}</div>
-                          <div className="mt-0.5 text-[11px] text-[#64748B]">Agent {endpoint.agent_version || '—'}</div>
+                          <div className="mt-0.5 text-[12px] text-ink-3">Agent {endpoint.agent_version || '—'}</div>
+                        </td>
+                        <td className="max-w-[220px] px-4 py-3.5 text-ink-2">
+                          <div className="truncate" title={observation.cpu_model || ''}>{observation.cpu_model || 'CPU —'}</div>
+                          <div className="mt-0.5 text-[12px] text-ink-3">
+                            {formatGiB(memoryUsed)} used / {formatGiB(memoryTotal)} total
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-ink-2">
+                          {gpu ? (
+                            <>
+                              <div className="max-w-[190px] truncate" title={gpu.model}>{gpu.model}</div>
+                              <div className="mt-0.5 text-[12px] text-ink-3">
+                                {gpu.utilization}% load, {gpu.memoryUsed}/{gpu.memoryTotal} MiB, {gpu.temperature}°C
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-ink-4">Not reported</span>
+                          )}
                         </td>
                         <td className="px-4 py-3.5">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${endpointStateClass(heartbeat)}`}>
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-bold ${endpointStateClass(heartbeat)}`}>
                             {heartbeat}
                           </span>
-                          <div className="mt-1 text-[10px] text-[#64748B]">{seenText}</div>
+                          <div className="mt-1 text-[12px] text-ink-3">{seenText}</div>
                         </td>
-                        <td className="px-4 py-3.5 text-right text-[#334155]" title="Scheduled duration, not GPU runtime">
+                        <td className="px-4 py-3.5 text-right text-ink-2" title="Scheduled duration, not GPU runtime">
                           {(Number(endpoint.booked_minutes_today || 0) / 60).toFixed(1)}h
                         </td>
-                        <td className="px-4 py-3.5 text-right text-[#334155]">{endpoint.sessions_today}</td>
-                        <td className="px-4 py-3.5 text-right text-[#334155]">{endpoint.events_24h_count}</td>
+                        <td className="px-4 py-3.5 text-right text-ink-2">{endpoint.sessions_today}</td>
+                        <td className="px-4 py-3.5 text-right text-ink-2">{endpoint.events_24h_count}</td>
                         <td className="px-4 py-3.5 text-right">
-                          <span className={endpoint.open_incident_count ? 'font-bold text-[#DC2626]' : 'text-[#64748B]'}>
+                          <span className={endpoint.open_incident_count ? 'font-bold text-bad' : 'text-ink-3'}>
                             {endpoint.open_incident_count}
                           </span>
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${endpointStateClass(inventory)}`}>
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-bold ${endpointStateClass(inventory)}`}>
                             {inventory}
                           </span>
                         </td>
@@ -326,8 +373,8 @@ export default function AdminWorkstationsView() {
                 </tbody>
               </table>
             </div>
-            <div className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] text-[#64748B]">
-              Booked hours are derived from scheduled sessions. Live GPU utilization, VRAM, and temperature remain unavailable until the endpoint agent reports them.
+            <div className="border-t border-sunk px-5 py-3 text-[12px] text-ink-3">
+              Booked hours are scheduled session duration. CPU/memory and GPU values are endpoint snapshots; GPU fields require a working NVIDIA driver and are not inferred from other processes.
             </div>
           </div>
         </section>
@@ -336,30 +383,30 @@ export default function AdminWorkstationsView() {
       {/* 4 Status KPI Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         <div className="fl-card p-4 sm:p-5">
-          <span className="text-xs text-[#64748B]">Online</span>
-          <div className="text-2xl sm:text-[32px] font-bold text-[#0F172A] tabular-nums leading-tight mt-1">{counts.online}</div>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#DCFCE7] text-[#15803D] mt-2">
+          <span className="text-xs text-ink-3">Online</span>
+          <div className="text-2xl sm:text-[32px] font-bold text-ink tabular-nums leading-tight mt-1">{counts.online}</div>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-ok-soft text-ok mt-2">
             ONLINE
           </span>
         </div>
         <div className="fl-card p-4 sm:p-5">
-          <span className="text-xs text-[#64748B]">Offline</span>
-          <div className="text-2xl sm:text-[32px] font-bold text-[#0F172A] tabular-nums leading-tight mt-1">{counts.offline}</div>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#FEE2E2] text-[#DC2626] mt-2">
+          <span className="text-xs text-ink-3">Offline</span>
+          <div className="text-2xl sm:text-[32px] font-bold text-ink tabular-nums leading-tight mt-1">{counts.offline}</div>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-bad-soft text-bad mt-2">
             OFFLINE
           </span>
         </div>
         <div className="fl-card p-4 sm:p-5">
-          <span className="text-xs text-[#64748B]">Maintenance</span>
-          <div className="text-2xl sm:text-[32px] font-bold text-[#0F172A] tabular-nums leading-tight mt-1">{counts.maint}</div>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#FEF3C7] text-[#B45309] mt-2">
+          <span className="text-xs text-ink-3">Maintenance</span>
+          <div className="text-2xl sm:text-[32px] font-bold text-ink tabular-nums leading-tight mt-1">{counts.maint}</div>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-warn-soft text-warn mt-2">
             MAINTENANCE
           </span>
         </div>
         <div className="fl-card p-4 sm:p-5">
-          <span className="text-xs text-[#64748B]">Unknown</span>
-          <div className="text-2xl sm:text-[32px] font-bold text-[#0F172A] tabular-nums leading-tight mt-1">0</div>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#F1F5F9] text-[#64748B] mt-2">
+          <span className="text-xs text-ink-3">Unknown</span>
+          <div className="text-2xl sm:text-[32px] font-bold text-ink tabular-nums leading-tight mt-1">0</div>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-sunk text-ink-3 mt-2">
             UNKNOWN
           </span>
         </div>
@@ -368,10 +415,10 @@ export default function AdminWorkstationsView() {
       {/* Filter Pills */}
       <div className="flex flex-wrap items-center gap-2">
         {[
-          { id: 'ALL', label: `All · ${counts.total}` },
-          { id: 'A', label: `Block A · ${counts.blockA}` },
-          { id: 'B', label: `Block B · ${counts.blockB}` },
-          { id: 'ATTENTION', label: `Needs attention · ${counts.attention}` }
+          { id: 'ALL', label: `All (${counts.total})` },
+          { id: 'A', label: `Block A (${counts.blockA})` },
+          { id: 'B', label: `Block B (${counts.blockB})` },
+          { id: 'ATTENTION', label: `Needs attention (${counts.attention})` }
         ].map(tab => (
           <button
             key={tab.id}
@@ -379,8 +426,8 @@ export default function AdminWorkstationsView() {
             onClick={() => setFilter(tab.id)}
             className={`h-8 px-4 rounded-full text-xs font-semibold transition-colors ${
               filter === tab.id
-                ? 'bg-[#4F46E5] text-white'
-                : 'bg-white border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A]'
+                ? 'bg-accent text-white'
+                : 'bg-white border border-line text-ink-2 hover:text-ink'
             }`}
           >
             {tab.label}
@@ -388,22 +435,21 @@ export default function AdminWorkstationsView() {
         ))}
       </div>
 
-      {/* Inventory & Telemetry Table (Honest "—" for telemetry, exact 09_admin_workstations.png) */}
       <section className="fl-card overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#F1F5F9]">
-          <h2 className="text-[14px] font-bold text-[#0F172A]">Inventory &amp; telemetry</h2>
+        <div className="px-6 py-4 border-b border-sunk">
+          <h2 className="text-[14px] font-bold text-ink">Inventory &amp; telemetry</h2>
         </div>
 
         {loading ? (
           <div className="p-6 space-y-2.5">
             {[1, 2, 3, 4].map(i => (
-              <div key={i} className="h-11 rounded-xl bg-[#F1F5F9] animate-pulse" />
+              <div key={i} className="h-11 rounded-xl bg-sunk animate-pulse" />
             ))}
           </div>
         ) : (
           <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
             <table className="w-full text-left text-xs">
-              <thead className="text-[11px] font-medium text-[#94A3B8] border-b border-[#F1F5F9] bg-white sticky top-0">
+              <thead className="text-[12px] font-medium text-ink-4 border-b border-sunk bg-white sticky top-0">
                 <tr>
                   <th className="py-3 px-6 font-medium">Workstation</th>
                   <th className="py-3 px-4 font-medium">Block / Row</th>
@@ -415,40 +461,40 @@ export default function AdminWorkstationsView() {
                   <th className="py-3 px-6 font-medium text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+              <tbody className="divide-y divide-sunk tabular-nums">
                 {filtered.map(ws => {
                   const isMaint = checkIsMaintenance(ws);
                   const slotSt = (ws.slot_status || 'AVAILABLE').toUpperCase();
                   const todayPill = isMaint
-                    ? { label: 'Maintenance', cls: 'bg-[#FEF3C7] text-[#B45309]' }
+                    ? { label: 'Maintenance', cls: 'bg-warn-soft text-warn' }
                     : slotSt === 'BOOKED'
-                    ? { label: 'Booked', cls: 'bg-[#FEE2E2] text-[#DC2626]' }
+                    ? { label: 'Booked', cls: 'bg-bad-soft text-bad' }
                     : slotSt === 'PENDING'
-                    ? { label: 'Pending', cls: 'bg-[#FEF3C7] text-[#B45309]' }
-                    : { label: 'Available', cls: 'bg-[#DCFCE7] text-[#15803D]' };
+                    ? { label: 'Pending', cls: 'bg-warn-soft text-warn' }
+                    : { label: 'Available', cls: 'bg-ok-soft text-ok' };
 
                   return (
-                    <tr key={ws.machine_id} className="hover:bg-[#F8FAFC]">
-                      <td className="py-3.5 px-6 font-bold text-[#0F172A] font-mono">
+                    <tr key={ws.machine_id} className="hover:bg-sunk">
+                      <td className="py-3.5 px-6 font-bold text-ink font-mono">
                         {ws.display_label || ws.machine_id}
                       </td>
-                      <td className="py-3.5 px-4 text-[#475569]">
-                        Block {ws.block_code || 'A'} · R{ws.row_num || 1}
+                      <td className="py-3.5 px-4 text-ink-2">
+                        Block {ws.block_code || 'A'}, row {ws.row_num || 1}
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                            isMaint ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#DCFCE7] text-[#15803D]'
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-bold ${
+                            isMaint ? 'bg-warn-soft text-warn' : 'bg-ok-soft text-ok'
                           }`}
                         >
                           {isMaint ? 'MAINTENANCE' : 'ONLINE'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-[#94A3B8] font-mono">—</td>
-                      <td className="py-3.5 px-4 text-[#94A3B8] font-mono">—</td>
-                      <td className="py-3.5 px-4 text-[#94A3B8] font-mono">—</td>
+                      <td className="py-3.5 px-4 text-ink-4 font-mono">—</td>
+                      <td className="py-3.5 px-4 text-ink-4 font-mono">—</td>
+                      <td className="py-3.5 px-4 text-ink-4 font-mono">—</td>
                       <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${todayPill.cls}`}>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${todayPill.cls}`}>
                           {todayPill.label}
                         </span>
                       </td>
@@ -456,10 +502,10 @@ export default function AdminWorkstationsView() {
                         <button
                           type="button"
                           onClick={() => handleToggleMaintenance(ws)}
-                          className={`h-7 px-3 rounded-lg text-[11px] font-semibold border transition-colors ${
+                          className={`h-7 px-3 rounded-lg text-[12px] font-semibold border transition-colors ${
                             isMaint
-                              ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D] hover:bg-[#BBF7D0]'
-                              : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#FCA5A5] hover:text-[#DC2626]'
+                              ? 'bg-ok-soft border-ok-line text-ok hover:bg-ok-line'
+                              : 'bg-white border-line text-ink-2 hover:border-bad-line hover:text-bad'
                           }`}
                           title={isMaint ? 'Restore workstation to available online pool' : 'Place workstation in maintenance mode'}
                         >
@@ -474,8 +520,8 @@ export default function AdminWorkstationsView() {
           </div>
         )}
 
-        <div className="m-4 px-4 py-3 rounded-xl bg-[#EEF2FF] text-[#4338CA] text-xs font-medium">
-          When NVIDIA-SMI telemetry agents are not connected (planned future work), readings show &ldquo;—&rdquo;. FairLab never fabricates GPU data.
+        <div className="m-4 px-4 py-3 rounded-xl bg-accent-soft text-accent-strong text-xs font-medium">
+          This legacy workstation grid shows &ldquo;—&rdquo; until endpoint-reported GPU telemetry is available; see the registered endpoint fleet for received snapshots.
         </div>
       </section>
     </div>

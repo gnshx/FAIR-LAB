@@ -233,7 +233,7 @@ $$\text{Token} = \text{Base64Url}\left(\text{Payload}\right) \,\|\, \text{HMAC-S
 The payload is rendered into an optical QR matrix on an inverted, high-contrast digital access card (`#F8FAFC` background) designed for optical readability under lab ambient lighting.
 
 ### 5.2 Verification State Machine & Security Invariants
-At the L-106 entrance, security staff scan the QR code using the Watchman Gate terminal (`WatchmanGateView.jsx`):
+At the L-106 entrance, security staff scan the QR code using the Watchman Gate terminal (`AdminAccessControlView.jsx`, Gate Desk):
 1. **Signature Integrity:** Recomputed HMAC matches token signature; forged tokens trigger immediate `INVALID_SIGNATURE` rejection.
 2. **Temporal Validity:** Current time must fall within $[\text{valid\_from} - 15\text{ min},\ \text{valid\_until}]$. Early arrivals receive `TOO_EARLY`; expired passes receive `EXPIRED_PASS`.
 3. **Cancellation Rejection:** Cancelled bookings evaluate to `BOOKING_CANCELLED`.
