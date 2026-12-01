@@ -82,18 +82,15 @@ Test accounts were created and password hashes were reset **only inside the disp
 - SQLite→PostgreSQL migration, validator, orphan repair, maintenance mode, backup, cutover script, smoke test.
 - Rehearsed on the **real VM data**.
 
-**Left**
-1. **VM cutover to PostgreSQL**, an operator step:
-   - review;
-   - decide on the seed bookings (§4.1);
-   - a superuser creates `fairlab_prod`;
-   - run on the VM: `cutover.sh rehearse` → `migrate` → `verify-live`.
+**Done since this report was written (2026-12-01)**
+- **The VM runs on PostgreSQL.** The cutover was performed and verified with smoke 13/13; see `SQLITE_TO_POSTGRES_PRODUCTION_CUTOVER.md` §11.
+- **UI/UX pass shipped.** It adds a lab-specific design system and a responsive shell (phone, tablet, desktop). The seat map no longer relies on colour alone, and copy, accessibility and login are fixed. Production now shows the sign-in page instead of a placeholder dashboard.
 
-   Until then, production runs the old `main` on SQLite.
-2. **Endpoint agent rollout to the 84 PCs** and collection of real telemetry.
-3. **Merge `security-hardening` → `main`** after review and cutover.
-4. **UI/UX and responsive pass**: not started.
-5. **Deferred by decision:** password change / per-session enforcement (which also fixes §4.2), and AI-assisted operations.
+**Left**
+1. Rotate the admin passwords (every account still uses `demo`) and schedule the PostgreSQL backup cron.
+2. Endpoint agent rollout to the 84 PCs.
+3. Merge `security-hardening` → `main` after review. The VM currently tracks the branch.
+4. Deferred by decision: password change / per-session enforcement, and AI-assisted operations.
 
 ## 6. Reproduce
 
