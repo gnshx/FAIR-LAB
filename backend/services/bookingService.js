@@ -150,6 +150,12 @@ function submitBookingRequest({
     // 0. Idempotency replay check
     if (idempotencyKey) {
       const prev = db.prepare('SELECT * FROM booking_requests WHERE idempotency_key = ?').get(idempotencyKey);
+      if (prev && prev.user_id !== userId) {
+        // Keys are globally unique; never replay (or reveal) another student's request.
+        const err = new Error('Idempotency key already used. Generate a new key for this request.');
+        err.statusCode = 409;
+        throw err;
+      }
       if (prev) {
         const existingPrefs = db.prepare(`
           SELECT bp.preference_rank, bp.machine_id, w.display_label

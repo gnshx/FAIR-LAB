@@ -206,6 +206,16 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+/** Must follow requireAdmin: additionally requires a scoped admin permission (e.g. POLICY_ADMIN). */
+function requirePermission(perm) {
+  return (req, res, next) => {
+    if (!hasPermission(req.user, perm)) {
+      return res.status(403).json({ error: `Forbidden: ${perm} permission required` });
+    }
+    next();
+  };
+}
+
 /**
  * Enforces the two-role model (student / admin) with scoped ACCESS_OPERATOR permission
  * for physical gate check-in / check-out operations (preserving legacy watchman test compat).
@@ -356,6 +366,7 @@ module.exports = {
   resolveAuthenticatedUser,
   requireUser,
   requireAdmin,
+  requirePermission,
   requireAccessOperator,
   requireGateOperator: requireAccessOperator,
   createRateLimiter

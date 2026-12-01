@@ -2,6 +2,7 @@ const express = require('express');
 const config = require('../config');
 const router = express.Router();
 const { validateBody, z } = require('../middleware/validation');
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const { resolveAuthenticatedUser, requireUser, requireAdmin } = require('../middleware/auth');
 const {
   submitBookingRequest,
@@ -36,8 +37,8 @@ function requireAllocateAuth(req, res, next) {
 const bookingRequestSchema = z.object({
   slotId: z.string().optional().nullable(),
   bookingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD').optional(),
-  startTime: z.string().optional().nullable(),
-  endTime: z.string().optional().nullable(),
+  startTime: z.string().regex(HHMM, 'Time must be HH:MM').optional().nullable(),
+  endTime: z.string().regex(HHMM, 'Time must be HH:MM').optional().nullable(),
   preferredMachineId: z.string().optional().nullable(),
   preferredWorkstations: z.array(z.string()).max(3).optional().nullable(),
   computePurpose: z.string().min(3, 'Purpose must be at least 3 characters').max(300).default('Academic Lab Work'),

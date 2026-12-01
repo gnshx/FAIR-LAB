@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { validateBody, z } = require('../middleware/validation');
-const { requireAdmin } = require('../middleware/auth');
+const { requireAdmin, requirePermission } = require('../middleware/auth');
+const requirePolicyAdmin = requirePermission('POLICY_ADMIN');
 const { getDb } = require('../db/database');
 const { executeSemesterReset, getFairnessLeaderboard } = require('../services/fairnessEngine');
 const { getFairnessScoreSpectrum, getVramHoursByField } = require('../services/analyticsService');
@@ -96,7 +97,7 @@ const policyUpdateSchema = z.object({
 });
 
 // Update Policy & sync configurable lab schedule intervals (Admin RBAC enforced)
-router.put('/policy', requireAdmin, validateBody(policyUpdateSchema), (req, res) => {
+router.put('/policy', requireAdmin, requirePolicyAdmin, validateBody(policyUpdateSchema), (req, res) => {
   const actorId = req.user.user_id;
   const db = getDb();
 
@@ -337,7 +338,7 @@ const noShowSchema = z.object({
   force: z.boolean().optional()
 });
 
-router.post('/process-no-shows', requireAdmin, validateBody(noShowSchema), async (req, res) => {
+router.post('/process-no-shows', requireAdmin, requirePolicyAdmin, validateBody(noShowSchema), async (req, res) => {
   const actorId = req.user.user_id;
   try {
     const result = await processNoShows({
@@ -368,7 +369,7 @@ const semesterResetSchema = z.object({
 });
 
 // Execute Semester Reset
-router.post('/semester/reset', requireAdmin, validateBody(semesterResetSchema), (req, res) => {
+router.post('/semester/reset', requireAdmin, requirePolicyAdmin, validateBody(semesterResetSchema), (req, res) => {
   const actorId = req.user.user_id;
   try {
     const result = executeSemesterReset(actorId, 'Dr. A. K. Sharma', req.body.semesterName);

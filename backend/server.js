@@ -21,6 +21,7 @@ const {
   tailOutboxEventsSince
 } = require('./services/bookingService');
 const { validateBody, z } = require('./middleware/validation');
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const { requireUser, createRateLimiter } = require('./middleware/auth');
 
 // Route imports
@@ -72,6 +73,12 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
+  // The SPA loads only its own bundle plus Google Fonts; React style props need inline styles.
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:", "img-src 'self' data: blob:", "connect-src 'self' ws: wss:",
+    "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"
+  ].join('; '));
   next();
 });
 
@@ -217,8 +224,8 @@ const hybridRequestSchema = z.object({
   labId: z.string().optional(),
   slotId: z.string().optional().nullable(),
   bookingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'bookingDate must be YYYY-MM-DD').optional(),
-  startTime: z.string().optional().nullable(),
-  endTime: z.string().optional().nullable(),
+  startTime: z.string().regex(HHMM, 'Time must be HH:MM').optional().nullable(),
+  endTime: z.string().regex(HHMM, 'Time must be HH:MM').optional().nullable(),
   preferredMachineId: z.string().optional().nullable(),
   preferredWorkstations: z.array(z.string()).max(3, 'At most 3 preferred workstations allowed').optional().nullable(),
   computePurpose: z.string().min(3, 'Purpose must be at least 3 characters').max(300).default('Academic Lab Work'),
