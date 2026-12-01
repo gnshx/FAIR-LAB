@@ -52,14 +52,14 @@ function personaRole(u) {
 
 /** Shared state for both layouts: who is signed in and which nav applies. */
 function useShell(workspace) {
-  const { profile, availableUsers, switchUser } = useAuth();
+  const { profile, availableUsers, switchUser, demoMode } = useAuth();
   const user = profile?.user;
   const isGate = workspace === 'gate' || isGateDeskUser(user);
   const isAdmin = workspace === 'admin' && !isGate;
   const navItems = isGate ? GATE_NAV : isAdmin ? ADMIN_NAV : STUDENT_NAV;
   const name = user?.name || (isGate ? 'Gate desk' : isAdmin ? 'Coordinator' : 'Student');
   const users = availableUsers && availableUsers.length ? availableUsers : CANONICAL_DEMO_USERS;
-  return { user, isGate, isAdmin, navItems, name, users, switchUser };
+  return { user, isGate, isAdmin, navItems, name, users, switchUser, demoMode };
 }
 
 function NavList({ items, currentView, onSelect, large = false }) {
@@ -88,10 +88,11 @@ function NavList({ items, currentView, onSelect, large = false }) {
 }
 
 function AccountPanel({ shell, onPick, onSignOut }) {
-  const { user, users } = shell;
+  const { user, users, demoMode } = shell;
   return (
     <div>
-      <div className="px-2 pb-1.5 text-[12px] font-medium text-ink-3">Switch account</div>
+      {demoMode && (<>
+      <div className="px-2 pb-1.5 text-[12px] font-medium text-ink-3">Demo mode: switch account</div>
       <div className="space-y-0.5 max-h-60 overflow-y-auto">
         {users.map(u => {
           const selected = u.user_id === user?.user_id || u.email === user?.email;
@@ -112,7 +113,8 @@ function AccountPanel({ shell, onPick, onSignOut }) {
           );
         })}
       </div>
-      <div className="mt-1.5 pt-1.5 border-t border-line">
+      </>)}
+      <div className={demoMode ? 'mt-1.5 pt-1.5 border-t border-line' : ''}>
         <button
           type="button"
           onClick={onSignOut}

@@ -23,7 +23,7 @@ import AdminSettingsView from './views/AdminSettingsView';
 import AdminAuditLogView from './views/AdminAuditLogView';
 
 function MainLayout() {
-  const { profile, clearSession } = useAuth();
+  const { profile, clearSession, loading } = useAuth();
 
   const user = profile?.user;
   const isGateUser = isGateDeskUser(user);
@@ -116,7 +116,14 @@ function MainLayout() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [currentView]);
 
-  if (!isSignedIn) {
+  // Until /api/auth/me answers, render nothing rather than a placeholder dashboard.
+  if (isSignedIn && loading && !profile) {
+    return <div className="min-h-screen bg-paper" aria-busy="true" />;
+  }
+
+  // No valid session (no token, expired cookie, or a production server refusing the
+  // dev fallback): show the sign-in page instead of a dashboard full of 401s.
+  if (!isSignedIn || !profile) {
     return (
       <LoginView
         onSignedIn={(ws, view) => {

@@ -92,6 +92,12 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [availableUsers, setAvailableUsers] = useState(CANONICAL_DEMO_USERS);
   const [loading, setLoading] = useState(true);
+  const [demoMode, setDemoMode] = useState(false);
+
+  // Persona switching and the demo directory exist only when the server runs in demo mode.
+  useEffect(() => {
+    fetch('/health').then(r => (r.ok ? r.json() : null)).then(h => setDemoMode(Boolean(h && h.demoMode))).catch(() => {});
+  }, []);
 
   const setSession = useCallback((token, user) => {
     authTokenRef = token || '';
@@ -157,8 +163,8 @@ export function AuthProvider({ children }) {
   }, [currentUser]);
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    if (demoMode) fetchUsers();
+  }, [fetchUsers, demoMode]);
 
   useEffect(() => {
     fetchProfile();
@@ -219,6 +225,7 @@ export function AuthProvider({ children }) {
       profile,
       availableUsers,
       loading,
+      demoMode,
       setSession,
       clearSession,
       switchUser,
