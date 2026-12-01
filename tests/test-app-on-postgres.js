@@ -22,7 +22,7 @@ if (fs.existsSync(envFile)) {
   });
 }
 
-const PG_URL = process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/fairlab_db';
+const PG_URL = require('./_pg-isolation');
 const db = new PostgresAdapter(PG_URL);
 
 async function runApplicationPostgresTests() {
@@ -159,18 +159,18 @@ async function runApplicationPostgresTests() {
     await db.run(`INSERT INTO lab_slots (slot_id, lab_id, slot_name, start_time, end_time, capacity, round_number) VALUES (?, 'lab-l106', 'Range Slot 1', '14:00', '16:00', 2, 1)`, [slotIdRange1]);
     await db.run(`INSERT INTO lab_slots (slot_id, lab_id, slot_name, start_time, end_time, capacity, round_number) VALUES (?, 'lab-l106', 'Range Slot 2 Overlap', '15:00', '17:00', 2, 1)`, [slotIdRange2]);
 
-    // Insert active booking with booking_window = [14:00, 16:00) on freeRig
+    // Insert active booking 14:00-16:00 on freeRig (trigger trg_set_booking_window derives booking_window)
     await db.run(`
-      INSERT INTO bookings (booking_id, user_id, machine_id, slot_id, semester_id, booking_window, status)
-      VALUES (?, 'usr-stud-1', ?, ?, ?, tstzrange('2026-11-12 14:00:00+00', '2026-11-12 16:00:00+00'), 'CONFIRMED')
+      INSERT INTO bookings (booking_id, user_id, machine_id, slot_id, semester_id, booking_date, start_time, end_time, status)
+      VALUES (?, 'usr-stud-1', ?, ?, ?, '2026-11-12', '14:00', '16:00', 'CONFIRMED')
     `, [bTestRange1, freeRig, slotIdRange1, semId]);
 
     let gistExclusionCaught = false;
     try {
       // Attempt to insert overlapping booking window = [15:00, 17:00) on the same machine with different slot
       await db.run(`
-        INSERT INTO bookings (booking_id, user_id, machine_id, slot_id, semester_id, booking_window, status)
-        VALUES (?, 'usr-stud-3', ?, ?, ?, tstzrange('2026-11-12 15:00:00+00', '2026-11-12 17:00:00+00'), 'CONFIRMED')
+        INSERT INTO bookings (booking_id, user_id, machine_id, slot_id, semester_id, booking_date, start_time, end_time, status)
+        VALUES (?, 'usr-stud-3', ?, ?, ?, '2026-11-12', '15:00', '17:00', 'CONFIRMED')
       `, [bTestRange2, freeRig, slotIdRange2, semId]);
     } catch (err) {
       if (err.code === '23P01' || err.message.includes('exclude_overlapping_machine_bookings')) {

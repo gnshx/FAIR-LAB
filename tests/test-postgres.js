@@ -21,7 +21,7 @@ if (fs.existsSync(envFile)) {
 }
 
 const PG_CONFIG = {
-  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/fairlab_db',
+  connectionString: require('./_pg-isolation'),
   max: 10,
   idleTimeoutMillis: 5000,
   connectionTimeoutMillis: 3000

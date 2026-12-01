@@ -1,3 +1,4 @@
+require('./_isolation');
 const http = require('http');
 const assert = require('assert');
 const { getDb } = require('../backend/db/database');
@@ -301,6 +302,23 @@ async function runRedTeamSuite() {
     const createdReqIds = new Set(replays.filter(r => r.status === 201).map(r => r.data.requestId));
     assert.strictEqual(createdReqIds.size, 1, `10x idempotent replays must yield exactly 1 requestId, got ${createdReqIds.size}`);
     console.log('[Attack 9]  PASS: 10x identical Idempotency-Key replay storm -> exactly 1 logical request created.');
+
+    // ATTACK 9B: another student replays the victim's idempotency key -> 409, and nothing of the victim's leaks
+    const stolen = await httpRequest('POST', '/api/v1/booking-requests', {
+      bookingDate: testDate2, startTime: '15:00', endTime: '16:00',
+      computePurpose: 'Idempotency key theft', allocationMode: 'SCHEDULED', idempotencyKey: idempKey
+    }, { 'x-user-id': 'usr-rt-attacker' });
+    assert.strictEqual(stolen.status, 409, `Reusing another user's idempotency key must be 409, got ${stolen.status}`);
+    assert.ok(!JSON.stringify(stolen.data).includes('usr-rt-victim'), 'Idempotency theft must not reveal the victim request');
+    console.log("[Attack 9B] PASS: Another student's idempotency key is refused (409) without revealing their request.");
+
+    // ATTACK 9C: an admin holding only ALLOCATION_ADMIN cannot change fairness policy or reset the semester
+    for (const [m, p, body] of [['PUT', '/api/admin/policy', { base_score: 100, no_show_penalty: 10, cancellation_window_hours: 2, grace_period_minutes: 15 }],
+      ['POST', '/api/admin/semester/reset', { semesterName: 'RT Hijack' }], ['POST', '/api/admin/process-no-shows', {}]]) {
+      const r = await httpRequest(m, p, body, { 'x-user-id': 'usr-faculty-sneha' });
+      assert.strictEqual(r.status, 403, `ALLOCATION_ADMIN-only admin must get 403 on ${m} ${p}, got ${r.status}`);
+    }
+    console.log('[Attack 9C] PASS: POLICY_ADMIN-only actions (policy, semester reset, no-show sweep) refused for ALLOCATION_ADMIN (403).');
 
     // -----------------------------------------------------------------------
     // ATTACK 10: Crash Fuzzing — Malformed JSON, 150KB Oversized Payload, SQLi, XSS

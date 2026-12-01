@@ -1,3 +1,4 @@
+require('./_isolation');
 // In-process fixtures check in future-dated passes; run under test-mode rules like the other suites.
 process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 const assert = require('assert');

@@ -1,3 +1,4 @@
+require('./_isolation');
 /**
  * FairLab Backend Rigorous Audit & Edge-Case Verification Suite
  * Tests:

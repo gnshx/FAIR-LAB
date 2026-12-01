@@ -1,3 +1,4 @@
+require('./_isolation');
 /**
  * FairLab Verification: Autonomous Allocation Engine & Overlap Conflict Resilience
  * Tests:

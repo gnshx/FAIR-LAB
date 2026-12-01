@@ -1,3 +1,4 @@
+require('./_isolation');
 const assert = require('assert');
 const http = require('http');
 const { getDb } = require('../backend/db/database');

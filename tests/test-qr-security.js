@@ -1,3 +1,4 @@
+require('./_isolation');
 const http = require('http');
 
 function request(method, path, body = null, headers = {}) {

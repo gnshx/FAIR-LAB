@@ -1,3 +1,4 @@
+require('./_isolation');
 /**
  * FairLab Verification Test Suite: Overlap Detection & Worker Concurrency
  * Validates:

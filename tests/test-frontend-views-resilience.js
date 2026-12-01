@@ -10,8 +10,9 @@ const { spawn, execSync } = require('child_process');
 const http = require('http');
 const path = require('path');
 const WebSocket = require('../backend/node_modules/ws');
+const TEST_PORT = Number(process.env.FAIRLAB_TEST_PORT) || 5050;
 
-function checkHealth(port = 5000, timeout = 800) {
+function checkHealth(port = TEST_PORT, timeout = 800) {
   return new Promise((resolve) => {
     const req = http.get(`http://localhost:${port}/health`, { timeout }, (res) => {
       resolve(res.statusCode === 200);
@@ -27,17 +28,17 @@ async function runTest() {
   console.log('================================================================');
 
   let serverProcess = null;
-  const isHealthy = await checkHealth(5000);
+  const isHealthy = await checkHealth(TEST_PORT);
   if (!isHealthy) {
-    console.log('Launching backend on port 5000...');
+    console.log(`Launching backend on port ${TEST_PORT}...`);
     serverProcess = spawn(process.execPath, [path.resolve(__dirname, '../backend/server.js')], {
-      env: { ...process.env, PORT: '5000', NODE_ENV: 'development' },
+      env: { ...process.env, PORT: String(TEST_PORT), NODE_ENV: 'development' },
       stdio: 'ignore'
     });
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline) {
       await new Promise(r => setTimeout(r, 200));
-      if (await checkHealth(5000)) break;
+      if (await checkHealth(TEST_PORT)) break;
     }
   }
 
@@ -84,7 +85,7 @@ async function runTest() {
     // Verify SPA routing for each route returns 200 with index.html
     for (const r of routesToTest) {
       const status = await new Promise(resolve => {
-        http.get(`http://localhost:5000${r.path}`, res => resolve(res.statusCode)).on('error', () => resolve(500));
+        http.get(`http://localhost:${TEST_PORT}${r.path}`, res => resolve(res.statusCode)).on('error', () => resolve(500));
       });
       if (status !== 200) {
         throw new Error(`Route ${r.path} failed with HTTP ${status}`);
@@ -178,7 +179,7 @@ async function runTest() {
 
     for (const r of routesToTest) {
       process.stdout.write(`  ▶ Visiting ${r.path.padEnd(16)} (${r.label})... `);
-      await send('Page.navigate', { url: `http://localhost:5000${r.path}` });
+      await send('Page.navigate', { url: `http://localhost:${TEST_PORT}${r.path}` });
       await new Promise(resolve => setTimeout(resolve, 800));
 
       const domCheck = await send('Runtime.evaluate', {
@@ -210,7 +211,7 @@ async function runTest() {
 
     // Interactive Schedule Tab switching check
     console.log('\n  ▶ Interactive Check: Testing Schedule tabs (Timetable, Overrides, Tickets)...');
-    await send('Page.navigate', { url: 'http://localhost:5000/schedule' });
+    await send('Page.navigate', { url: `http://localhost:${TEST_PORT}/schedule` });
     await new Promise(resolve => setTimeout(resolve, 800));
 
     // Tab 2: Overrides
