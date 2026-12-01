@@ -232,3 +232,28 @@ Dress-rehearsal sample (7 transactions, too few to generalise): lock wait p50 �
 6. **R3 has no automated path back to SQLite.** Once users write to PostgreSQL, rollback means forward-fix or a PostgreSQL restore.
 7. **The real VM data has now been rehearsed locally** (§9): 6 orphans, repaired. It also contains **425 `L106-SEED-*` fabricated bookings** (item 1). Still run the on-VM `rehearse` phase: the live file keeps changing.
 8. **A rehearsal backup run during live traffic is not the final state.** Only the Phase C backup, taken in maintenance mode and proven identical to the live file, is migrated for real.
+
+---
+
+## 11. Cutover record — performed 2026-12-01 (≈10:01–10:12 UTC)
+
+**Result: production runs on PostgreSQL.** Both replicas (`:5000`, `:6000`; public `:5500`, `:6500`) report `database=postgresql`, `maintenance=false`.
+
+| Step | Outcome |
+|---|---|
+| Pre-deploy backups (`~/fairlab-cutover/pre-deploy-20261201T100123Z/`) | `.env`, an online SQLite backup (integrity ok, 179 users) and `pg_dump` of the old `fairlab_db` |
+| Phase A: deploy `security-hardening` on SQLite | `DATABASE_URL=` blanked (not commented out: PM2 can keep removed variables across a reload). Frontend rebuilt with `vite build`. Both replicas healthy on SQLite. |
+| Target preparation | **Deviation:** no superuser (sudo needs a password), so `fairlab_prod` could not be created. Used the existing `fairlab_db`, which `fairlab_admin` owns and which already has `btree_gist`. Its 18 old fixture tables (5 test users, 2 bookings; never used by the live code) were moved into schema `legacy_fixture_20261201`, not dropped. |
+| On-VM dry run | 4,721 rows imported, verified, rolled back |
+| Phase B: maintenance | both replicas `maintenance=true` |
+| Phase C: `cutover.sh migrate` | 6 FK orphans removed from the copy (`reports/final-repair-*.json`). **4,721 rows committed. Validator PASS, 17/17.** |
+| Phase D: switch + `verify-live` | SQLite unchanged after the final backup. **Smoke 13/13.** The first attempt failed only because `fetch()` refuses port 6000 (a "bad port"); fixed in `c2d1059`. |
+| Phase E: go live | `FAIRLAB_MAINTENANCE=0`. No new errors in the logs. `~/fairlab-cutover/final` made read-only. |
+
+**Rollback is now R3** (forward-fix or PostgreSQL restore). The read-only final SQLite backup is in `~/fairlab-cutover/final/`.
+
+**Follow-ups**
+- Rotate the three admin passwords. Every account still uses `demo`.
+- Schedule `~/fairlab-ops/backup-and-verify.sh`: `POSTGRES_DB=fairlab_db` is now production, and there is no cron yet.
+- Decide on the 425 `L106-SEED-*` bookings, which were migrated as-is.
+- The VM now runs branch `security-hardening` (`c2d1059`). Merge it to `main` after review so the VM can track `main` again.
