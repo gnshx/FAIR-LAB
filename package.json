@@ -26,6 +26,7 @@
     "db:sqlite-backup": "node backend/scripts/sqlite-backup.js",
     "db:migrate-data": "node backend/db/sqlite-to-postgres.js",
     "db:validate-data": "node backend/db/validate-migration.js",
+    "db:repair-orphans": "node backend/db/repair-sqlite-orphans.js",
     "cutover": "bash backend/scripts/cutover.sh",
     "smoke:prod": "node backend/scripts/smoke-test.js",
     "test:sqlite-to-pg": "node tests/test-sqlite-to-postgres.js"

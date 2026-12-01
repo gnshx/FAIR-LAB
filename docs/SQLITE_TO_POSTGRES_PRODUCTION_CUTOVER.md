@@ -33,6 +33,7 @@
 |---|---|
 | `backend/scripts/sqlite-backup.js` | Online SQLite backup. Runs `integrity_check`, a **restore test** (restored content fingerprint = backup fingerprint), writes a sha256 + fingerprint sidecar, and marks the backup read-only. |
 | `backend/db/sqlite-to-postgres.js` | The migration. Reads the source read-only from one snapshot. Pre-flights the whole dataset (schema mapping, orphaned FKs, NULL/duplicate PKs, overlapping active bookings, every value convertible) **before writing anything**. Imports in FK order inside **one transaction**, so an interruption leaves zero rows. Preserves IDs, instants, JSON, NULLs and outbox order. Advances sequences, records provenance in `data_migrations`, and refuses non-empty targets. Supports `--dry-run`. |
+| `backend/db/repair-sqlite-orphans.js` | Removes foreign-key orphans (which PostgreSQL would reject) from a **copy** of the backup. Every removed row is written in full to a JSON report. `cutover.sh` runs it automatically and, in `migrate`, requires typing `REPAIR` when anything was removed. The backup itself is never changed. |
 | `backend/db/validate-migration.js` | **Independent** validator: no shared conversion code. Checks counts, key coverage, value-by-value equality for every row, FK orphans, booking overlap invariants, outbox order and state, sequence safety, migration versions and provenance. Writes a JSON report and a readable summary; **exit 1 on any critical failure**. `--fingerprint` mode hashes all row content. |
 | `backend/scripts/cutover.sh` | Orchestrates `rehearse` / `migrate` / `verify-live` with gates. **Never edits `.env` or restarts PM2.** |
 | `backend/scripts/smoke-test.js` | Post-switch production smoke test using real login/JWT on both replicas: health (`database=postgresql`), login, fairness, booking, cross-replica event, QR verify, gate check-in, replay rejection, check-out, or cancellation for future dates. |
@@ -79,7 +80,7 @@ REHEARSAL_DATABASE_URL='postgresql://fairlab_admin:<pw>@127.0.0.1:5432/fairlab_r
   backend/scripts/cutover.sh rehearse
 ```
 
-This takes a verified backup of the live database, migrates it fully into the rehearsal database, and validates it. Reports are written to `~/fairlab-cutover/reports/`. **Do not schedule the cutover until a rehearsal passes.**
+This takes a verified backup of the live database, repairs foreign-key orphans on a copy (report: `rehearsal-repair-*.json`), migrates that copy fully into the rehearsal database, and validates it. Reports are written to `~/fairlab-cutover/reports/`. **Do not schedule the cutover until a rehearsal passes.**
 
 Recreate the rehearsal database between runs: `dropdb` + `createdb`.
 
@@ -214,6 +215,11 @@ Dress-rehearsal sample (7 transactions, too few to generalise): lock wait p50 â‰
   - after the switch, SQLite unchanged, smoke **13/13**;
   - after go-live, a normal student booked successfully on `database=postgresql`.
 - **Regression:** existing 14 suites pass on PostgreSQL and on SQLite. PostgreSQL runtime acceptance 35/35 (now includes a tailer-only delivery check). Schema parity passes.
+- **Real VM data (2026-12-01).** A consistent online backup of the live VM database was copied off the VM (179 users, 530 bookings; VM untouched):
+  - The migrator **refused** it: 6 foreign-key orphans. 3 `booking_preferences` and 3 `waitlist_entries` rows point to deleted `booking_requests`, left behind by test runs against the production file.
+  - `repair-sqlite-orphans.js` removed exactly those 6 rows from a copy. Migration then committed 4,721 rows and the validator passed all 17 checks.
+  - `cutover.sh rehearse` passes end to end on this data.
+  - Two production-mode replicas on the migrated data pass smoke **13/13** and the adversarial E2E suite (`docs/E2E_TEST_REPORT.md`).
 - **Sample reports:** `docs/samples/sample-migration-report.json`, `sample-validation-report.json` (PASS), `sample-validation-FAIL-report.json` and `sample-validation-FAIL-summary.txt` (what a failure looks like).
 
 ## 10. Remaining manual steps and risks
@@ -224,5 +230,5 @@ Dress-rehearsal sample (7 transactions, too few to generalise): lock wait p50 â‰
 4. **The smoke account** and an operator credential with `ACCESS_OPERATOR` must exist and be allow-listed during Phase D.
 5. **Nginx configuration was not inspected** (not readable as `student`). Confirm it still proxies :5000/:6000 after the reload.
 6. **R3 has no automated path back to SQLite.** Once users write to PostgreSQL, rollback means forward-fix or a PostgreSQL restore.
-7. **The production data itself was not copied off the VM for testing.** The tests used the local development database, which has the same schema and realistic volume. The on-VM `rehearse` phase is the first run against the real data, which is why it is mandatory.
+7. **The real VM data has now been rehearsed locally** (Â§9): 6 orphans, repaired. It also contains **425 `L106-SEED-*` fabricated bookings** (item 1). Still run the on-VM `rehearse` phase: the live file keeps changing.
 8. **A rehearsal backup run during live traffic is not the final state.** Only the Phase C backup, taken in maintenance mode and proven identical to the live file, is migrated for real.

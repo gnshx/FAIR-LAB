@@ -50,6 +50,15 @@ confirm() { # phrase
   [ "$answer" = "$1" ] || die "operator did not confirm"
 }
 fingerprint() { node "$ROOT/backend/db/validate-migration.js" --fingerprint "$1"; }
+# Foreign-key orphans block the migration (PostgreSQL enforces FKs). Repair them on a COPY of
+# the backup, with every removed row recorded in a report; the backup itself is never changed.
+repair_copy() { # backup report -> prints the file to migrate from
+  local out="${1%.db}.repaired.db"
+  rm -f "$out"
+  node "$ROOT/backend/db/repair-sqlite-orphans.js" --source "$1" --out "$out" --report "$2" >&2 || die "orphan repair failed — see $2"
+  echo "$out"
+}
+removed_count() { node -e "console.log(require(process.argv[1]).removed_count)" "$1"; }
 
 [ -f "$SQLITE_PATH" ] || die "SQLite database not found: $SQLITE_PATH"
 
@@ -59,10 +68,12 @@ rehearse)
   say "1/3 Restorable SQLite backup (live system keeps running)"
   BK="$(node "$ROOT/backend/scripts/sqlite-backup.js" --source "$SQLITE_PATH" --out-dir "$BACKUP_DIR/rehearsal" | tail -1)"
   echo "  backup: $BK"
+  SRC="$(repair_copy "$BK" "$REPORTS/rehearsal-repair-$TS.json")"
+  echo "  foreign-key orphans removed from the copy: $(removed_count "$REPORTS/rehearsal-repair-$TS.json") (report: $REPORTS/rehearsal-repair-$TS.json)"
   say "2/3 Full migration into the rehearsal database: $(echo "$REHEARSAL_DATABASE_URL" | mask)"
-  node "$ROOT/backend/db/sqlite-to-postgres.js" --source "$BK" --target "$REHEARSAL_DATABASE_URL" --report "$REPORTS/rehearsal-migration-$TS.json"
+  node "$ROOT/backend/db/sqlite-to-postgres.js" --source "$SRC" --target "$REHEARSAL_DATABASE_URL" --report "$REPORTS/rehearsal-migration-$TS.json"
   say "3/3 Independent validation"
-  node "$ROOT/backend/db/validate-migration.js" --source "$BK" --target "$REHEARSAL_DATABASE_URL" --report "$REPORTS/rehearsal-validation-$TS.json" \
+  node "$ROOT/backend/db/validate-migration.js" --source "$SRC" --target "$REHEARSAL_DATABASE_URL" --report "$REPORTS/rehearsal-validation-$TS.json" \
     || die "rehearsal validation failed — see $REPORTS/rehearsal-validation-$TS.json"
   say "REHEARSAL PASSED. Reports: $REPORTS. No production configuration was changed."
   ;;
@@ -79,12 +90,18 @@ migrate)
   say "2/4 Live SQLite must be identical to the backup (no writer slipped through)"
   [ "$(fingerprint "$SQLITE_PATH" | sha256sum)" = "$(fingerprint "$BK" | sha256sum)" ] || die "live database differs from the backup: writers are still active"
   echo "  identical"
+  SRC="$(repair_copy "$BK" "$REPORTS/final-repair-$TS.json")"
+  N="$(removed_count "$REPORTS/final-repair-$TS.json")"
+  if [ "$N" != 0 ]; then
+    echo "  $N foreign-key orphan row(s) will NOT be migrated (full rows in $REPORTS/final-repair-$TS.json)."
+    confirm REPAIR
+  fi
   echo "  target: $(echo "$TARGET_DATABASE_URL" | mask)"
   confirm MIGRATE
   say "3/4 Migration"
-  node "$ROOT/backend/db/sqlite-to-postgres.js" --source "$BK" --target "$TARGET_DATABASE_URL" --report "$REPORTS/final-migration-$TS.json"
+  node "$ROOT/backend/db/sqlite-to-postgres.js" --source "$SRC" --target "$TARGET_DATABASE_URL" --report "$REPORTS/final-migration-$TS.json"
   say "4/4 Independent validation"
-  node "$ROOT/backend/db/validate-migration.js" --source "$BK" --target "$TARGET_DATABASE_URL" --report "$REPORTS/final-validation-$TS.json" \
+  node "$ROOT/backend/db/validate-migration.js" --source "$SRC" --target "$TARGET_DATABASE_URL" --report "$REPORTS/final-validation-$TS.json" \
     || die "VALIDATION FAILED — do not switch. Replicas are still serving SQLite in maintenance mode; disable maintenance to resume (cutover doc, Rollback R1)."
   say "MIGRATION VALIDATED. Production configuration has NOT been changed."
   cat <<EOF
