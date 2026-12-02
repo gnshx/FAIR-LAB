@@ -49,7 +49,13 @@ router.post('/check-in', resolveGateOperator, validateBody(checkInSchema), (req,
     const result = recordCheckIn(req.body.passId, req.user.user_id, req.body.notes);
 
     if (req.app.get('wssBroadcast')) {
-      req.app.get('wssBroadcast')('GATE_EVENT', { type: 'CHECK_IN', ...result });
+      req.app.get('wssBroadcast')('GATE_EVENT', {
+        type: 'CHECK_IN',
+        bookingId: result.bookingId,
+        machineId: result.machineId,
+        status: result.status,
+        timestamp: result.timestamp
+      });
       req.app.get('wssBroadcast')('workstation.status_changed', { machineId: result.machineId, status: 'OCCUPIED' });
       req.app.get('wssBroadcast')('SLOT_UPDATED', { machineId: result.machineId });
     }
@@ -71,10 +77,15 @@ router.post('/check-out', resolveGateOperator, validateBody(checkOutSchema), (re
     const result = recordCheckOut(req.body.bookingId, req.user.user_id, req.body.notes);
 
     if (req.app.get('wssBroadcast')) {
-      req.app.get('wssBroadcast')('GATE_EVENT', { type: 'CHECK_OUT', ...result });
-      req.app.get('wssBroadcast')('fairness.score_updated', { ...result });
+      req.app.get('wssBroadcast')('GATE_EVENT', {
+        type: 'CHECK_OUT',
+        bookingId: result.bookingId,
+        machineId: result.machineId,
+        timestamp: result.timestamp
+      });
+      req.app.get('wssBroadcast')('fairness.score_updated', { bookingId: result.bookingId, machineId: result.machineId });
       req.app.get('wssBroadcast')('workstation.status_changed', { machineId: result.machineId, status: 'AVAILABLE' });
-      req.app.get('wssBroadcast')('SCORE_CHANGED', { ...result });
+      req.app.get('wssBroadcast')('SCORE_CHANGED', { bookingId: result.bookingId, machineId: result.machineId });
       req.app.get('wssBroadcast')('SLOT_UPDATED', { machineId: result.machineId });
     }
 

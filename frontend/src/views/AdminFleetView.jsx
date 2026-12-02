@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
 
 export default function AdminFleetView() {
-  const { currentUser } = useAuth();
   const [workstations, setWorkstations] = useState([]);
   const [configured, setConfigured] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -13,10 +11,9 @@ export default function AdminFleetView() {
 
   const refresh = useCallback(async () => {
     try {
-      const headers = { 'x-user-id': currentUser };
       const [availability, hosts] = await Promise.all([
         fetch('/api/v1/availability?labId=L106', { cache: 'no-store' }),
-        fetch('/api/v2/remote-diagnostics/hosts', { headers, cache: 'no-store' })
+        fetch('/api/v2/remote-diagnostics/hosts', { cache: 'no-store' })
       ]);
       if (!availability.ok || !hosts.ok) throw new Error('Fleet information is unavailable');
       setWorkstations((await availability.json()).workstations || []);
@@ -24,7 +21,7 @@ export default function AdminFleetView() {
       setError('');
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
-  }, [currentUser]);
+  }, []);
 
   useEffect(() => { refresh(); const timer = setInterval(refresh, 30000); return () => clearInterval(timer); }, [refresh]);
 
@@ -38,7 +35,7 @@ export default function AdminFleetView() {
     setSelected(id); setReport(null); setError(''); setRunning(true);
     try {
       const response = await fetch(`/api/v2/remote-diagnostics/${encodeURIComponent(id)}/${command}`, {
-        headers: { 'x-user-id': currentUser }, cache: 'no-store'
+        cache: 'no-store'
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Diagnostic failed');

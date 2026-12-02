@@ -40,17 +40,21 @@ router.get('/hosts', (req, res) => {
 router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 45 }), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const command = req.params.command;
-  if (!['nvidia-smi', 'w', 'who'].includes(command)) return res.status(404).json({ error: 'Diagnostic command unavailable' });
+  if (!['nvidia-smi', 'w', 'who'].includes(command)) {
+    return res.status(404).json({ error: 'Diagnostic command unavailable', code: 'DIAGNOSTIC_COMMAND_UNAVAILABLE' });
+  }
   const host = hosts()[req.params.id];
-  if (!host) return res.status(404).json({ error: 'No diagnostic host configured for this workstation' });
+  if (!host) {
+    return res.status(404).json({ error: 'No diagnostic host configured for this workstation', code: 'DIAGNOSTIC_HOST_NOT_FOUND' });
+  }
   const key = process.env.FAIRLAB_DIAGNOSTIC_SSH_KEY;
   if (!key || !key.startsWith('/') || /[\r\n\0]/.test(key)) {
-    return res.status(503).json({ error: 'Server SSH key is not configured' });
+    return res.status(503).json({ error: 'Server SSH key is not configured', code: 'DIAGNOSTIC_SSH_KEY_UNCONFIGURED' });
   }
   const bridgeIp = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_IP;
   const bridgeUser = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_USER;
   if (bridgeIp && (net.isIP(bridgeIp) !== 4 || !/^10\./.test(bridgeIp) || !/^[a-z_][a-z0-9_-]{0,31}$/.test(bridgeUser || ''))) {
-    return res.status(503).json({ error: 'Diagnostic bridge is misconfigured' });
+    return res.status(503).json({ error: 'Diagnostic bridge is misconfigured', code: 'DIAGNOSTIC_BRIDGE_MISCONFIGURED' });
   }
   const args = ['-F', '/dev/null', '-i', key, '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
     '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=5', '-o', 'ConnectionAttempts=1',
@@ -60,25 +64,47 @@ router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 45
   const child = spawn('ssh', args, { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '/nonexistent' } });
   let output = '';
   let tooLarge = false;
-  const timer = setTimeout(() => child.kill('SIGKILL'), 12000);
+  let timedOut = false;
+  let settled = false;
+  const finish = (fn) => {
+    if (settled || res.headersSent) return;
+    settled = true;
+    clearTimeout(timer);
+    fn();
+  };
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill('SIGKILL');
+  }, 12000);
   child.stdout.on('data', chunk => {
     output += chunk.toString('utf8');
     if (output.length > 32768) { tooLarge = true; child.kill('SIGKILL'); }
   });
   child.stderr.on('data', () => {}); // SSH errors can contain local paths or host details.
   child.on('error', () => {
-    clearTimeout(timer);
-    if (!res.headersSent) res.status(502).json({ error: 'SSH diagnostic could not start' });
+    finish(() => res.status(502).json({ error: 'SSH diagnostic could not start', code: 'DIAGNOSTIC_SPAWN_ERROR' }));
   });
   child.on('close', code => {
-    clearTimeout(timer);
-    if (res.headersSent) return;
-    if (tooLarge) return res.status(502).json({ error: 'Diagnostic output exceeded limit' });
-    if (code !== 0) return res.status(502).json({ error: 'Diagnostic unavailable; check host reachability, key and host trust' });
-    const wCount = command === 'w' ? output.match(/\b(\d+)\s+users?\b/) : null;
-    const whoUsers = command === 'who' ? new Set(output.split('\n').filter(Boolean).map(line => line.trim().split(/\s+/)[0])) : null;
-    const userCount = wCount ? Number(wCount[1]) : whoUsers ? whoUsers.size : null;
-    res.json({ workstationId: req.params.id, command, checkedAt: new Date().toISOString(), userCount, output });
+    finish(() => {
+      if (tooLarge) return res.status(502).json({ error: 'Diagnostic output exceeded limit', code: 'DIAGNOSTIC_OUTPUT_LIMIT' });
+      if (timedOut) return res.status(504).json({ error: 'Diagnostic command timed out', code: 'DIAGNOSTIC_TIMEOUT' });
+      if (code === 255) {
+        return res.status(502).json({
+          error: 'Diagnostic transport failed; check host reachability, key and host trust',
+          code: 'DIAGNOSTIC_SSH_TRANSPORT_ERROR'
+        });
+      }
+      if (code !== 0) {
+        return res.status(502).json({
+          error: 'Diagnostic command failed on target workstation',
+          code: 'DIAGNOSTIC_COMMAND_FAILED'
+        });
+      }
+      const wCount = command === 'w' ? output.match(/\b(\d+)\s+users?\b/) : null;
+      const whoUsers = command === 'who' ? new Set(output.split('\n').filter(Boolean).map(line => line.trim().split(/\s+/)[0])) : null;
+      const userCount = wCount ? Number(wCount[1]) : whoUsers ? whoUsers.size : null;
+      res.json({ workstationId: req.params.id, command, checkedAt: new Date().toISOString(), userCount, output });
+    });
   });
 });
 
