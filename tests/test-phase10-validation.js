@@ -30,8 +30,8 @@ const DB_FILES = [
   `${TEST_DB_PATH}-wal`
 ];
 
-const DEV_PORT = 5055;
-const PROD_PORT = 5056;
+const DEV_PORT = 5155;
+const PROD_PORT = 5156;
 const DEV_BASE = `http://127.0.0.1:${DEV_PORT}`;
 const DEV_API = `${DEV_BASE}/api`;
 const PROD_BASE = `http://127.0.0.1:${PROD_PORT}`;

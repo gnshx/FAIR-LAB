@@ -334,6 +334,18 @@ function verifyPassword(password, storedHash) {
 function isAllowedLoginPassword(candidatePassword, storedHash = null) {
   if (typeof candidatePassword !== 'string' || candidatePassword.length === 0) return false;
 
+  // A database may still contain hashes of previously seeded shared passwords.
+  // Reject those credentials before hash verification outside demo mode.
+  const candBuf = Buffer.from(candidatePassword);
+  let sharedDemoPassword = false;
+  for (const demoPwd of ALLOWED_DEMO_PASSWORDS) {
+    const demoBuf = Buffer.from(demoPwd);
+    if (candBuf.length === demoBuf.length && crypto.timingSafeEqual(candBuf, demoBuf)) {
+      sharedDemoPassword = true;
+    }
+  }
+  if (sharedDemoPassword && !config.isDemoMode()) return false;
+
   // 1. If stored cryptographic scrypt hash exists, verify against it
   if (storedHash && typeof storedHash === 'string' && storedHash.includes(':')) {
     if (verifyPassword(candidatePassword, storedHash)) return true;
@@ -342,14 +354,7 @@ function isAllowedLoginPassword(candidatePassword, storedHash = null) {
   // 2. Shared demonstration credentials are accepted ONLY in dev/test or explicit FAIRLAB_DEMO_MODE=1.
   //    Never in a real deployment: they would let anyone sign in as any account (including admins).
   if (!config.isDemoMode()) return false;
-  const candBuf = Buffer.from(candidatePassword);
-  for (const demoPwd of ALLOWED_DEMO_PASSWORDS) {
-    const demoBuf = Buffer.from(demoPwd);
-    if (candBuf.length === demoBuf.length && crypto.timingSafeEqual(candBuf, demoBuf)) {
-      return true;
-    }
-  }
-  return false;
+  return sharedDemoPassword;
 }
 
 module.exports = {

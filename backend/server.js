@@ -119,11 +119,7 @@ if (MAINTENANCE) {
 
 // Initialize Database & Seed
 const db = getDb();
-if (!MAINTENANCE) {
-  Promise.resolve()
-    .then(() => seedDatabase())
-    .catch(err => console.error('[Seed] Non-fatal seeding error:', err.message));
-}
+if (!MAINTENANCE) seedDatabase();
 
 // WebSocket Setup with monotonic state version to prevent stale UI updates
 // Clients never need to send data; cap inbound frames (ws default is 100 MiB) and connections.
