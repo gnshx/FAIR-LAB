@@ -5,6 +5,10 @@ const path = require('path');
 // Auto-load config & environment (.env if present)
 require('../backend/config');
 
+// Explicit opt-in for demo identity helpers within the local test harness.
+process.env.NODE_ENV = 'test';
+process.env.FAIRLAB_ENABLE_DEV_AUTH = '1';
+
 // Ensure consistent JWT/HMAC secret across test runner and child processes
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'fairlab-jwt-secret-stable-for-all-test-suites-32chars';
 process.env.HMAC_SECRET = process.env.HMAC_SECRET || 'fairlab-hmac-secret-stable-for-all-test-suites-32chars';
