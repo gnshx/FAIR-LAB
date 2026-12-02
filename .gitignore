@@ -19,3 +19,6 @@ local_prep/
 # Python bytecode cache (endpoint agents)
 __pycache__/
 *.pyc
+CLAUDE.local.md
+.gravitas/
+.gravitas/
