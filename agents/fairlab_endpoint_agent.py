@@ -35,9 +35,19 @@ def inventory():
     pci = command('lspci', '-nn')
     gpu_telemetry = command('nvidia-smi', '--query-gpu=index,name,uuid,utilization.gpu,memory.used,memory.total,temperature.gpu', '--format=csv,noheader,nounits')
     usb = command('lsusb')
+    memory = {}
+    try:
+        with open('/proc/meminfo', encoding='utf-8') as handle:
+            for line in handle:
+                key, value = line.split(':', 1)
+                if key in ('MemTotal', 'MemAvailable'):
+                    memory[key] = int(value.strip().split()[0]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
     return {
         'cpu_model': next((x.split(':', 1)[1].strip() for x in open('/proc/cpuinfo', encoding='utf-8') if x.startswith('model name')), 'unknown'),
-        'memory_bytes': int(command('grep', 'MemTotal', '/proc/meminfo').split()[1]) * 1024 if command('grep', 'MemTotal', '/proc/meminfo') else None,
+        'memory_bytes': memory.get('MemTotal'),
+        'memory_available_bytes': memory.get('MemAvailable'),
         'pci_devices': pci.splitlines() if pci else [],
         'gpu': [line for line in (pci or '').splitlines() if 'VGA' in line or '3D controller' in line],
         # This is an observation, not a control channel. NVIDIA-specific fields
