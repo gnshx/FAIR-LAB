@@ -23,7 +23,7 @@ function request(method, pathname, body, headers = {}) {
 async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await request('GET', '/health')).status === 200) return; } catch {} await new Promise(r => setTimeout(r, 100)); } throw new Error('server did not start'); }
 
 (async () => {
-  const child = spawn(process.execPath, ['backend/server.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(port), FAIRLAB_DB_PATH: dbPath, ENDPOINT_TOKENS_JSON: JSON.stringify({ 'L106-PC-01': token, 'L106-PC-03': token }), FAIRLAB_DIAGNOSTIC_HOSTS_JSON: JSON.stringify({ 'L106-PC-01': { ip: '100.70.131.1', user: 'diagnostic' }, 'L106-PC-02': { ip: '127.0.0.1', user: 'diagnostic' } }), FAIRLAB_DIAGNOSTIC_SSH_KEY: '', JWT_SECRET: 'jwt-test-secret-that-is-at-least-16', HMAC_SECRET: 'hmac-test-secret-that-is-at-least-16', NODE_ENV: 'test' } });
+  const child = spawn(process.execPath, ['backend/server.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(port), FAIRLAB_DB_PATH: dbPath, ENDPOINT_TOKENS_JSON: JSON.stringify({ 'L106-PC-01': token, 'L106-PC-03': token }), FAIRLAB_DIAGNOSTIC_HOSTS_JSON: '', FAIRLAB_BLOCK_A_HOSTS_JSON: JSON.stringify([{ ip: '100.70.131.1', user: 'diagnostic' }, { ip: '127.0.0.1', user: 'diagnostic' }]), FAIRLAB_DIAGNOSTIC_SSH_KEY: '', JWT_SECRET: 'jwt-test-secret-that-is-at-least-16', HMAC_SECRET: 'hmac-test-secret-that-is-at-least-16', NODE_ENV: 'test' } });
   try {
     await waitForServer();
     let diagnostic = await request('GET', '/api/v2/remote-diagnostics/hosts');
@@ -32,6 +32,12 @@ async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await
     assert.deepEqual(diagnostic.body.hosts, ['L106-PC-01'], 'only explicitly configured Tailscale hosts are exposed');
     diagnostic = await request('GET', '/api/v2/remote-diagnostics/L106-PC-01/nvidia-smi', null, { 'x-user-id': 'usr-admin-sharma' });
     assert.equal(diagnostic.status, 503, 'missing server key fails closed');
+    diagnostic = await request('GET', '/api/v2/remote-diagnostics/L106-PC-01/w', null, { 'x-user-id': 'usr-admin-sharma' });
+    assert.equal(diagnostic.status, 503, 'user-session command also requires server key');
+    diagnostic = await request('GET', '/api/v2/remote-diagnostics/L106-PC-01/who', null, { 'x-user-id': 'usr-admin-sharma' });
+    assert.equal(diagnostic.status, 503, 'who also requires server key');
+    diagnostic = await request('GET', '/api/v2/remote-diagnostics/L106-PC-01/cat', null, { 'x-user-id': 'usr-admin-sharma' });
+    assert.equal(diagnostic.status, 404, 'arbitrary remote commands are rejected');
     diagnostic = await request('GET', '/api/v2/remote-diagnostics/L106-PC-02/nvidia-smi', null, { 'x-user-id': 'usr-admin-sharma' });
     assert.equal(diagnostic.status, 404, 'unconfigured host cannot be targeted');
     const register = { workstationId: 'L106-PC-01', hostname: 'l106-pc-01', os: { distribution: 'ubuntu', version: '24.04', kernel: '6.8.0-test' }, agent: { version: '1.0.0', capabilities: ['hardware_inventory', 'usb_events'] } };

@@ -34,10 +34,10 @@ export default function AdminFleetView() {
     return { total, booked, percentage: total ? Math.round(booked * 100 / total) : 0 };
   }, [workstations]);
 
-  async function runDiagnostic(id) {
+  async function runDiagnostic(id, command = 'nvidia-smi') {
     setSelected(id); setReport(null); setError(''); setRunning(true);
     try {
-      const response = await fetch(`/api/v2/remote-diagnostics/${encodeURIComponent(id)}/nvidia-smi`, {
+      const response = await fetch(`/api/v2/remote-diagnostics/${encodeURIComponent(id)}/${command}`, {
         headers: { 'x-user-id': currentUser }, cache: 'no-store'
       });
       const data = await response.json();
@@ -73,9 +73,14 @@ export default function AdminFleetView() {
         })}
       </div>}
     {selected && <section className="rounded-xl border border-line bg-surface p-5" aria-live="polite">
-      <h2 className="font-semibold text-ink">{selected} · NVIDIA SMI</h2>
+      <h2 className="font-semibold text-ink">{selected} · server diagnostics</h2>
+      <div className="flex gap-2 mt-3">
+        <button type="button" disabled={running} onClick={() => runDiagnostic(selected, 'nvidia-smi')} className="px-3 py-2 rounded-lg bg-accent text-white text-xs disabled:opacity-50">GPU · nvidia-smi</button>
+        <button type="button" disabled={running} onClick={() => runDiagnostic(selected, 'w')} className="px-3 py-2 rounded-lg border border-line text-ink text-xs disabled:opacity-50">Users · w</button>
+        <button type="button" disabled={running} onClick={() => runDiagnostic(selected, 'who')} className="px-3 py-2 rounded-lg border border-line text-ink text-xs disabled:opacity-50">Sessions · who</button>
+      </div>
       {running && <p className="text-sm text-ink-3 mt-2">Running on workstation…</p>}
-      {report && <><p className="text-xs text-ink-3 mt-2">Checked {new Date(report.checkedAt).toLocaleString()}</p>
+      {report && <><p className="text-xs text-ink-3 mt-2">{report.command} · checked {new Date(report.checkedAt).toLocaleString()}{report.userCount !== null ? ` · ${report.userCount} ${report.command === 'who' ? 'distinct session names' : 'logged-in users'}` : ''}</p>
         <pre className="mt-3 p-3 rounded-lg bg-sunk overflow-auto text-xs text-ink whitespace-pre">{report.output}</pre></>}
     </section>}
   </div>;

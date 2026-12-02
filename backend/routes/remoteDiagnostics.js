@@ -8,9 +8,14 @@ router.use(requireAdmin);
 
 function hosts() {
   let configured;
-  try { configured = JSON.parse(process.env.FAIRLAB_DIAGNOSTIC_HOSTS_JSON || '{}'); }
+  try { configured = JSON.parse(process.env.FAIRLAB_DIAGNOSTIC_HOSTS_JSON || process.env.FAIRLAB_BLOCK_A_HOSTS_JSON || '{}'); }
   catch { return {}; }
-  if (!configured || typeof configured !== 'object' || Array.isArray(configured)) return {};
+  // An ordered array maps to the first Block A row, then the next four seats.
+  if (Array.isArray(configured)) {
+    if (configured.length > 14) return {};
+    configured = Object.fromEntries(configured.map((host, index) => [`L106-PC-${String(index + 1).padStart(2, '0')}`, host]));
+  }
+  if (!configured || typeof configured !== 'object') return {};
   return Object.fromEntries(Object.entries(configured).filter(([id, host]) =>
     /^L106-PC-\d{2}$/.test(id) && typeof host === 'object' &&
     net.isIP(host.ip) === 4 && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host.ip) &&
@@ -23,8 +28,10 @@ router.get('/hosts', (req, res) => {
   res.json({ hosts: Object.keys(hosts()) });
 });
 
-router.get('/:id/nvidia-smi', createRateLimiter({ windowMs: 60000, maxRequests: 12 }), (req, res) => {
+router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 12 }), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const command = req.params.command;
+  if (!['nvidia-smi', 'w', 'who'].includes(command)) return res.status(404).json({ error: 'Diagnostic command unavailable' });
   const host = hosts()[req.params.id];
   if (!host) return res.status(404).json({ error: 'No diagnostic host configured for this workstation' });
   const key = process.env.FAIRLAB_DIAGNOSTIC_SSH_KEY;
@@ -33,7 +40,7 @@ router.get('/:id/nvidia-smi', createRateLimiter({ windowMs: 60000, maxRequests: 
   }
   const args = ['-F', '/dev/null', '-i', key, '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
     '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=5', '-o', 'ConnectionAttempts=1',
-    '-o', 'NumberOfPasswordPrompts=0', '-o', 'LogLevel=ERROR', '--', `${host.user}@${host.ip}`, 'nvidia-smi'];
+    '-o', 'NumberOfPasswordPrompts=0', '-o', 'LogLevel=ERROR', '--', `${host.user}@${host.ip}`, command];
   const child = spawn('ssh', args, { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '/nonexistent' } });
   let output = '';
   let tooLarge = false;
@@ -52,7 +59,10 @@ router.get('/:id/nvidia-smi', createRateLimiter({ windowMs: 60000, maxRequests: 
     if (res.headersSent) return;
     if (tooLarge) return res.status(502).json({ error: 'Diagnostic output exceeded limit' });
     if (code !== 0) return res.status(502).json({ error: 'Diagnostic unavailable; check host reachability, key and host trust' });
-    res.json({ workstationId: req.params.id, command: 'nvidia-smi', checkedAt: new Date().toISOString(), output });
+    const wCount = command === 'w' ? output.match(/\b(\d+)\s+users?\b/) : null;
+    const whoUsers = command === 'who' ? new Set(output.split('\n').filter(Boolean).map(line => line.trim().split(/\s+/)[0])) : null;
+    const userCount = wCount ? Number(wCount[1]) : whoUsers ? whoUsers.size : null;
+    res.json({ workstationId: req.params.id, command, checkedAt: new Date().toISOString(), userCount, output });
   });
 });
 
