@@ -98,6 +98,7 @@ function spawnServer(port, extraEnv = {}) {
     env: {
       ...process.env,
       NODE_ENV: 'development',
+      FAIRLAB_ENABLE_DEV_AUTH: '1',
       PORT: String(port),
       HOST: '127.0.0.1',
       FAIRLAB_DB_PATH: TEST_DB_PATH,
@@ -592,6 +593,15 @@ async function V6_jwtAndProductionSecurity() {
   });
   assert(badProdExit !== 0 && badProdExit !== -1, 'V6.4  NODE_ENV=production refuses startup when JWT_SECRET/HMAC_SECRET missing');
 
+  // Provision non-demo credentials for the production-mode test, isolated from live data.
+  const prodPassword = 'fairlab-test-' + crypto.randomBytes(16).toString('hex');
+  const ProductionTestDb = require(path.join(BACKEND_DIR, 'node_modules/better-sqlite3'));
+  const { hashPassword } = require('../backend/middleware/auth');
+  const prodSetupDb = new ProductionTestDb(TEST_DB_PATH);
+  prodSetupDb.prepare('UPDATE users SET password_hash = ? WHERE user_id = ?')
+    .run(hashPassword(prodPassword), 'usr-admin-sharma');
+  prodSetupDb.close();
+
   // 5. Boot real NODE_ENV=production server and verify zero-trust hardening!
   const prodProc = spawnServer(PROD_PORT, {
     NODE_ENV: 'production',
@@ -605,8 +615,13 @@ async function V6_jwtAndProductionSecurity() {
     assert(pLoginWrong.status === 401 && pLoginWrong.json?.code === 'INVALID_CREDENTIALS',
       'V6.5  Production login rejects invalid password with 401 INVALID_CREDENTIALS');
 
-    // Production login succeeds with verified credentials and issues Secure session cookie
-    const pLogin = await login(PROD_API, 'aksharma@iitbhilai.ac.in', 'demo-password');
+    const demoLogin = await login(PROD_API, 'aksharma@iitbhilai.ac.in', 'demo');
+    const demoAliasLogin = await login(PROD_API, 'aksharma@iitbhilai.ac.in', 'demo-password');
+    assert(demoLogin.status === 401 && demoAliasLogin.status === 401,
+      'V6.5a Production rejects all shared demo passwords');
+
+    // Production login succeeds only with separately provisioned credentials.
+    const pLogin = await login(PROD_API, 'aksharma@iitbhilai.ac.in', prodPassword);
     const pCookie = pLogin.headers.get('set-cookie') || '';
     assert(pLogin.status === 200 && pLogin.json?.token && pCookie.includes('Secure'),
       'V6.5b Production login succeeds with verified credentials and issues Secure session cookie', pCookie);
