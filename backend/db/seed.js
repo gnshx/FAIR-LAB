@@ -345,6 +345,11 @@ async function seedDatabase() {
   const db = getDb();
 
   const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
+  // Production must be provisioned with real accounts, never with public demo personas.
+  // Existing databases are not modified here; rotate any previously seeded demo credentials.
+  if (process.env.NODE_ENV === 'production' && userCount === 0) {
+    throw new Error('Production user provisioning required: refusing to seed demo accounts. Configure individually authenticated accounts before startup.');
+  }
   if (userCount > 0) {
     ensureLayoutUpgraded(db);
     try {
