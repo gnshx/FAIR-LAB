@@ -1,6 +1,7 @@
 const express = require('express');
 const { spawn } = require('child_process');
 const net = require('net');
+const fs = require('fs');
 const { requireAdmin, createRateLimiter } = require('../middleware/auth');
 
 const router = express.Router();
@@ -8,7 +9,15 @@ router.use(requireAdmin);
 
 function hosts() {
   let configured;
-  try { configured = JSON.parse(process.env.FAIRLAB_DIAGNOSTIC_HOSTS_JSON || process.env.FAIRLAB_BLOCK_A_HOSTS_JSON || '{}'); }
+  try {
+    const file = process.env.FAIRLAB_DIAGNOSTIC_HOSTS_FILE;
+    if (file) {
+      if (!file.startsWith('/') || fs.statSync(file).size > 16384) return {};
+      configured = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } else {
+      configured = JSON.parse(process.env.FAIRLAB_DIAGNOSTIC_HOSTS_JSON || process.env.FAIRLAB_BLOCK_A_HOSTS_JSON || '{}');
+    }
+  }
   catch { return {}; }
   // An ordered array maps to the first Block A row, then the next four seats.
   if (Array.isArray(configured)) {

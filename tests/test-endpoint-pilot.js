@@ -7,6 +7,7 @@ const path = require('path');
 
 const port = 5199;
 const dbPath = path.join('/tmp', `fairlab-endpoint-pilot-${process.pid}.db`);
+const hostFile = path.join('/tmp', `fairlab-diagnostic-hosts-${process.pid}.json`);
 const token = 'endpoint-test-token-which-is-long-enough';
 function request(method, pathname, body, headers = {}) {
   return new Promise((resolve, reject) => {
@@ -23,13 +24,16 @@ function request(method, pathname, body, headers = {}) {
 async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await request('GET', '/health')).status === 200) return; } catch {} await new Promise(r => setTimeout(r, 100)); } throw new Error('server did not start'); }
 
 (async () => {
-  const child = spawn(process.execPath, ['backend/server.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(port), FAIRLAB_DB_PATH: dbPath, ENDPOINT_TOKENS_JSON: JSON.stringify({ 'L106-PC-01': token, 'L106-PC-03': token }), FAIRLAB_DIAGNOSTIC_HOSTS_JSON: '', FAIRLAB_BLOCK_A_HOSTS_JSON: JSON.stringify([{ ip: '100.70.131.1', user: 'diagnostic' }, { ip: '127.0.0.1', user: 'diagnostic' }]), FAIRLAB_DIAGNOSTIC_SSH_KEY: '', JWT_SECRET: 'jwt-test-secret-that-is-at-least-16', HMAC_SECRET: 'hmac-test-secret-that-is-at-least-16', NODE_ENV: 'test' } });
+  fs.writeFileSync(hostFile, JSON.stringify(Array.from({ length: 14 }, (_, index) => ({ ip: index === 1 ? '127.0.0.1' : `100.64.0.${index + 1}`, user: 'diagnostic' }))), { mode: 0o600 });
+  const child = spawn(process.execPath, ['backend/server.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(port), FAIRLAB_DB_PATH: dbPath, ENDPOINT_TOKENS_JSON: JSON.stringify({ 'L106-PC-01': token, 'L106-PC-03': token }), FAIRLAB_DIAGNOSTIC_HOSTS_FILE: hostFile, FAIRLAB_DIAGNOSTIC_SSH_KEY: '', JWT_SECRET: 'jwt-test-secret-that-is-at-least-16', HMAC_SECRET: 'hmac-test-secret-that-is-at-least-16', NODE_ENV: 'test' } });
   try {
     await waitForServer();
     let diagnostic = await request('GET', '/api/v2/remote-diagnostics/hosts');
     assert.equal(diagnostic.status, 401, 'diagnostic host inventory requires authentication');
     diagnostic = await request('GET', '/api/v2/remote-diagnostics/hosts', null, { 'x-user-id': 'usr-admin-sharma' });
-    assert.deepEqual(diagnostic.body.hosts, ['L106-PC-01'], 'only explicitly configured Tailscale hosts are exposed');
+    assert.equal(diagnostic.body.hosts.length, 13, 'only configured Tailscale hosts are exposed');
+    assert.equal(diagnostic.body.hosts[0], 'L106-PC-01');
+    assert.equal(diagnostic.body.hosts.at(-1), 'L106-PC-14', 'fourteenth entry maps to Block A PC-14');
     diagnostic = await request('GET', '/api/v2/remote-diagnostics/L106-PC-01/nvidia-smi', null, { 'x-user-id': 'usr-admin-sharma' });
     assert.equal(diagnostic.status, 503, 'missing server key fails closed');
     diagnostic = await request('GET', '/api/v2/remote-diagnostics/L106-PC-01/w', null, { 'x-user-id': 'usr-admin-sharma' });
@@ -122,5 +126,5 @@ async function waitForServer() { for (let i = 0; i < 50; i++) { try { if ((await
     assert.ok(r.body.devices.some(d => d.status === 'MISSING'), 'baseline device now MISSING');
     assert.ok(r.body.devices.some(d => d.status === 'UNEXPECTED'), 'new peripheral flagged UNEXPECTED');
     console.log('PASS: Phase 6 GPU analytics, USB tracking & theft/tamper integrity tests');
-  } finally { child.kill('SIGTERM'); fs.rmSync(dbPath, { force: true }); fs.rmSync(`${dbPath}-wal`, { force: true }); fs.rmSync(`${dbPath}-shm`, { force: true }); }
+  } finally { child.kill('SIGTERM'); fs.rmSync(hostFile, { force: true }); fs.rmSync(dbPath, { force: true }); fs.rmSync(`${dbPath}-wal`, { force: true }); fs.rmSync(`${dbPath}-shm`, { force: true }); }
 })().catch(err => { console.error(err); process.exit(1); });
