@@ -9,7 +9,8 @@ const {
   resolveAuthenticatedUser,
   parsePermissions,
   createRateLimiter,
-  isAllowedLoginPassword
+  isAllowedLoginPassword,
+  isDevAuthEnabled
 } = require('../middleware/auth');
 
 const ALLOWED_EMAIL_DOMAIN = '@iitbhilai.ac.in';
@@ -104,7 +105,7 @@ router.post('/logout', (req, res) => {
 
 // List demo personas for dev/demo role switching (strictly @iitbhilai.ac.in, disabled in production)
 router.get('/users', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!isDevAuthEnabled()) {
     return res.status(403).json({ error: 'Demo user directory is disabled in production.' });
   }
   const db = getDb();
@@ -127,7 +128,7 @@ router.get('/users', (req, res) => {
 
 // Get authenticated user profile details (derives identity from verified JWT / session cookie)
 router.get('/me', (req, res) => {
-  const authed = resolveAuthenticatedUser(req, process.env.NODE_ENV !== 'production' ? 'usr-student-ganesh' : null);
+  const authed = resolveAuthenticatedUser(req, isDevAuthEnabled() ? 'usr-student-ganesh' : null);
   if (!authed) {
     return res.status(401).json({ error: 'Authentication required' });
   }
@@ -170,9 +171,9 @@ const switchUserSchema = z.object({
 
 // Development/demo-only persona switcher (strictly disabled in NODE_ENV=production)
 router.post('/switch-user', validateBody(switchUserSchema), (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!isDevAuthEnabled()) {
     return res.status(403).json({
-      error: 'Account switching is strictly disabled in production mode.'
+      error: 'Account switching requires explicit local development/test opt-in.'
     });
   }
   const db = getDb();
