@@ -32,6 +32,7 @@ const accessRoutes = require('./routes/access');
 const fairnessRoutes = require('./routes/fairness');
 const adminRoutes = require('./routes/admin');
 const endpointRoutes = require('./routes/endpoints');
+const remoteDiagnosticsRoutes = require('./routes/remoteDiagnostics');
 const accessGrantRoutes = require('./routes/accessGrants');
 const incidentRoutes = require('./routes/incidents');
 
@@ -384,6 +385,7 @@ apiRouter.delete('/booking-requests/:id', requireUser, (req, res) => {
 app.use('/api/v1', apiRouter);
 app.use('/api', apiRouter);
 app.use('/api/v2/endpoints', endpointRoutes);
+app.use('/api/v2/remote-diagnostics', remoteDiagnosticsRoutes);
 app.use('/api/v2/access', accessGrantRoutes);
 app.use('/api/v2/incidents', incidentRoutes);
 

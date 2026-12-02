@@ -16,6 +16,7 @@ import AdminOverviewView from './views/AdminOverviewView';
 import AdminAllocationView from './views/AdminAllocationView';
 import AdminScheduleView from './views/AdminScheduleView';
 import AdminWorkstationsView from './views/AdminWorkstationsView';
+import AdminFleetView from './views/AdminFleetView';
 import AdminStudentsView from './views/AdminStudentsView';
 import AdminAnalyticsView from './views/AdminAnalyticsView';
 import AdminAccessControlView from './views/AdminAccessControlView';
@@ -183,6 +184,7 @@ function MainLayout() {
             {currentView === 'admin-allocation' && <AdminAllocationView />}
             {currentView === 'admin-schedule' && <AdminScheduleView />}
             {currentView === 'admin-workstations' && <AdminWorkstationsView />}
+            {currentView === 'admin-fleet' && <AdminFleetView />}
             {currentView === 'admin-students' && <AdminStudentsView />}
             {currentView === 'admin-analytics' && <AdminAnalyticsView />}
             {currentView === 'admin-access' && <AdminAccessControlView />}

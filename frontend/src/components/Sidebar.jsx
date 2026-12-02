@@ -18,6 +18,7 @@ export const ADMIN_NAV = [
   { id: 'admin-allocation', label: 'Allocation', icon: 'low_priority' },
   { id: 'admin-schedule', label: 'Timetable & tickets', icon: 'calendar_month' },
   { id: 'admin-workstations', label: 'Workstations', icon: 'computer' },
+  { id: 'admin-fleet', label: 'Fleet diagnostics', icon: 'grid_view' },
   { id: 'admin-students', label: 'Students', icon: 'group' },
   { id: 'admin-analytics', label: 'Analytics', icon: 'monitoring' },
   { id: 'admin-access', label: 'Gate access', icon: 'qr_code_scanner' },
