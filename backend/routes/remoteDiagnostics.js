@@ -37,7 +37,7 @@ router.get('/hosts', (req, res) => {
   res.json({ hosts: Object.keys(hosts()) });
 });
 
-router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 30 }), (req, res) => {
+router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 45 }), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const command = req.params.command;
   if (!['nvidia-smi', 'w', 'who'].includes(command)) return res.status(404).json({ error: 'Diagnostic command unavailable' });
