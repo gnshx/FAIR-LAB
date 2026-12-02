@@ -6,4 +6,10 @@ Set `FAIRLAB_DIAGNOSTIC_SSH_KEY` to an absolute path readable by the backend ser
 
 The server accepts only configured Tailscale IPv4 destinations, uses strict host-key checking, disables password prompts, times out after 12 seconds, caps output at 32 KiB, and rate limits requests. It does not accept a browser supplied address or arbitrary command. `w` can show account names and remote client addresses, so its output is restricted to administrators. A failed SSH operation reports a generic error. No host is automatically considered connected merely because it exists in the booking database.
 
-The source referred to as “SFZ Sukuna → lab network audit” has not yet been located, so no 14-host mapping has been committed. The deployment operator must verify each audit entry against its physical workstation label before enabling diagnostics. The documented Sukuna machine address is not assumed to be one of the 84 Lab L-106 systems.
+The source audit is `lab-network-audit` on the campus audit machine. Its ordered 14-host mapping is deployed only as a private file on the FairLab server. No real host addresses or SSH credentials are committed. The deployment operator must verify each audit entry against its physical workstation label before treating the administrative Block A assignment as a physical identity.
+
+## Campus bridge
+
+If the FairLab server is outside the tailnet, set `FAIRLAB_DIAGNOSTIC_BRIDGE_IP` and `FAIRLAB_DIAGNOSTIC_BRIDGE_USER` in its private environment. The backend then SSHes to a fixed campus audit host with the dedicated service key and sends only a validated workstation ID and one of the three allowed command names. Install `backend/scripts/fairlab-diagnostic-bridge.py` on that audit host. Its `authorized_keys` entry for the service public key should use a forced `command=` pointing to that script and the `restrict` option. The script resolves the target from the local audit CSV, attempts the audited Tailscale address, then the audited campus address, and returns only command output. It rejects any other command.
+
+The audit's order is an administrative mapping to the first 14 Block A tiles. It is not proof of physical seat identity. Confirm each label on site before treating a tile's hardware output as belonging to that seat. A configured tile means the host is allowlisted; it does not imply that it is online.

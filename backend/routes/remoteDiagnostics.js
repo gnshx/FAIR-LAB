@@ -47,9 +47,16 @@ router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 12
   if (!key || !key.startsWith('/') || /[\r\n\0]/.test(key)) {
     return res.status(503).json({ error: 'Server SSH key is not configured' });
   }
+  const bridgeIp = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_IP;
+  const bridgeUser = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_USER;
+  if (bridgeIp && (net.isIP(bridgeIp) !== 4 || !/^10\./.test(bridgeIp) || !/^[a-z_][a-z0-9_-]{0,31}$/.test(bridgeUser || ''))) {
+    return res.status(503).json({ error: 'Diagnostic bridge is misconfigured' });
+  }
   const args = ['-F', '/dev/null', '-i', key, '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
     '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=5', '-o', 'ConnectionAttempts=1',
-    '-o', 'NumberOfPasswordPrompts=0', '-o', 'LogLevel=ERROR', '--', `${host.user}@${host.ip}`, command];
+    '-o', 'NumberOfPasswordPrompts=0', '-o', 'LogLevel=ERROR', '--',
+    bridgeIp ? `${bridgeUser}@${bridgeIp}` : `${host.user}@${host.ip}`,
+    bridgeIp ? `${req.params.id} ${command}` : command];
   const child = spawn('ssh', args, { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '/nonexistent' } });
   let output = '';
   let tooLarge = false;

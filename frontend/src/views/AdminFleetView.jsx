@@ -68,7 +68,7 @@ export default function AdminFleetView() {
             className={`rounded-lg border p-2 text-left text-xs min-h-[70px] ${selected === id ? 'ring-2 ring-accent' : ''} ${booked ? 'bg-accent-soft border-accent-line' : 'bg-surface border-line'} ${enabled ? 'hover:border-accent' : 'opacity-65 cursor-not-allowed'}`}>
             <span className="block font-semibold text-ink truncate">{ws.display_label || id}</span>
             <span className="block text-ink-3">{ws.slot_status || 'Unknown'}</span>
-            <span className="block text-ink-3">{enabled ? 'GPU ready' : 'No SSH'}</span>
+            <span className="block text-ink-3">{enabled ? 'Configured' : 'No SSH'}</span>
           </button>;
         })}
       </div>}
