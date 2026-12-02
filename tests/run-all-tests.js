@@ -87,6 +87,7 @@ async function main() {
     { name: 'High-Priority Test 2: Semester Reset & Score Independence', file: 'tests/test-semester-reset.js' },
     { name: 'High-Priority Test 3: Cryptographic QR Security & RBAC', file: 'tests/test-qr-security.js' },
     { name: 'Remote Diagnostics Error Handling & RBAC (Mocked SSH)', file: 'tests/test-remote-diagnostics.js' },
+    { name: 'WebSocket Broadcast Scrubber Fail-Closed Regression', file: 'tests/test-broadcast-scrubber.js' },
     { name: 'High-Priority Test 4: Time Overlap Detection & Worker Concurrency', file: 'tests/test-overlap-concurrency.js' },
     { name: 'Production Database Test: PostgreSQL 16 Live Operations', file: 'tests/test-postgres.js', pg: true },
     { name: 'Production Invariant & Application Test on PostgreSQL 16', file: 'tests/test-app-on-postgres.js', pg: true },
