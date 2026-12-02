@@ -114,9 +114,14 @@ function hasPermission(user, perm) {
 /**
  * Authentication Resolution (Zero-Trust Identity Extraction):
  * 1. Primary path: Verified HS256 JWT from `Authorization: Bearer <token>` OR `HttpOnly` cookie `fairlab_session`.
- * 2. Dev/test compatibility ONLY (`NODE_ENV !== 'production'`): falls back to `x-user-id` for local test harnesses.
- *    In production (`NODE_ENV === 'production'`), client-supplied `x-user-id` is strictly ignored.
+ * 2. Explicit opt-in (`FAIRLAB_ENABLE_DEV_AUTH=1`) in development/test only: `x-user-id` fallback.
+ *    All other configurations reject client-controlled identity headers.
  */
+function isDevAuthEnabled() {
+  return ['development', 'test'].includes(process.env.NODE_ENV)
+    && process.env.FAIRLAB_ENABLE_DEV_AUTH === '1';
+}
+
 function resolveAuthenticatedUser(req, defaultUserId = null) {
   let resolvedUserId = null;
   let authSource = null;
@@ -144,7 +149,7 @@ function resolveAuthenticatedUser(req, defaultUserId = null) {
   }
 
   // Strictly block client-supplied x-user-id in production
-  if (!resolvedUserId && process.env.NODE_ENV !== 'production') {
+  if (!resolvedUserId && isDevAuthEnabled()) {
     const devHeader = req.headers['x-user-id'] || defaultUserId;
     if (devHeader && typeof devHeader === 'string' && devHeader.length <= 100) {
       resolvedUserId = devHeader;
@@ -247,7 +252,7 @@ function createRateLimiter({ windowMs = 60000, maxRequests = 60 } = {}) {
   const buckets = new Map();
 
   return (req, res, next) => {
-    const devHeader = process.env.NODE_ENV !== 'production' ? req.headers['x-user-id'] : null;
+    const devHeader = isDevAuthEnabled() ? req.headers['x-user-id'] : null;
     const key = (req.user && req.user.user_id) || devHeader || req.ip || 'anonymous';
     const now = Date.now();
     const entry = buckets.get(key) || [];
@@ -317,13 +322,17 @@ function verifyPassword(password, storedHash) {
  */
 function isAllowedLoginPassword(candidatePassword, storedHash = null) {
   if (typeof candidatePassword !== 'string' || candidatePassword.length === 0) return false;
+  // Demo credentials are never accepted outside an explicit local opt-in,
+  // even if an account's stored password hash matches a known seeded password.
+  if (ALLOWED_DEMO_PASSWORDS.includes(candidatePassword) && !isDevAuthEnabled()) return false;
 
   // 1. If stored cryptographic scrypt hash exists, verify against it
   if (storedHash && typeof storedHash === 'string' && storedHash.includes(':')) {
     if (verifyPassword(candidatePassword, storedHash)) return true;
   }
 
-  // 2. Constant-time timing-safe check against recognized authorized demonstration credentials
+  // 2. Legacy aliases only work in explicitly enabled local development/tests.
+  if (!isDevAuthEnabled()) return false;
   const candBuf = Buffer.from(candidatePassword);
   for (const demoPwd of ALLOWED_DEMO_PASSWORDS) {
     const demoBuf = Buffer.from(demoPwd);
@@ -336,6 +345,7 @@ function isAllowedLoginPassword(candidatePassword, storedHash = null) {
 
 module.exports = {
   SESSION_COOKIE_NAME,
+  isDevAuthEnabled,
   signAuthToken,
   verifyAuthToken,
   hashPassword,
