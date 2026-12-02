@@ -358,6 +358,8 @@ erDiagram
 
 ## Security, RBAC & Anti-Abuse Hardening
 
+**Demo authentication boundary:** Shared demo accounts, legacy demo-password aliases, and `x-user-id` persona switching are permitted only with both `NODE_ENV=development` (or `test`) and `FAIRLAB_ENABLE_DEV_AUTH=1`. They are disabled otherwise, even when `NODE_ENV` is unset. Known shared demo passwords are rejected even if a stored hash matches. Provision and rotate individual account credentials before any public deployment. Never enable demo authentication on a publicly accessible server.
+
 - **Signed JWT + `HttpOnly` Session Architecture**: `POST /api/auth/login` verifies the `@iitbhilai.ac.in` account and issues a signed HS256 JWT (`Authorization: Bearer`) plus an `HttpOnly; SameSite=Lax` cookie (`fairlab_session`). Auth middleware extracts `user_id`, `role`, and `permissions` strictly from the verified token and database state. Client-supplied `x-user-id` headers and `/api/auth/switch-user` are strictly disabled in `NODE_ENV=production`. *(Note: domain suffix filtering is paired with institute SSO / Google Workspace OAuth `hd=iitbhilai.ac.in` for production ownership verification.)*
 - **Two-Role RBAC + Scoped `ACCESS_OPERATOR` Permission**: FairLab maintains strictly **two application roles** (`student` and `admin`). Sensitive gate check-in/check-out operations require an `admin` account explicitly holding the `ACCESS_OPERATOR` permission — keeping the role model clean while following least privilege.
 - **IDOR Prevention**: Booking and request cancellations strictly verify ownership (`owner === caller || role === 'admin'`).
