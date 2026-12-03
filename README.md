@@ -9,7 +9,7 @@
 **Author & Developer:** NDS Ganesh (Roll: BT23CSE001 · Department of Computer Science & Engineering, IIT Bhilai · Email: ganesh.k@iitbhilai.ac.in)
 
 [![Architecture](https://img.shields.io/badge/Architecture-Modular%20Monolith-4F46E5?style=flat-square)](#system-architecture)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-10.1.75.40%3A3500-2563EB?style=flat-square)](#live-campus-demonstration--endpoints)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-campus-host.example%3A3500-2563EB?style=flat-square)](#live-campus-demonstration--endpoints)
 [![Backend](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express%20%2B%20WS-0F172A?style=flat-square)](#backend-engineering--api-reference)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20SQLite%20WAL-15803D?style=flat-square)](#database-invariants--concurrency-control)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%2B%20Vite%20%2B%20Tailwind-4F46E5?style=flat-square)](#frontend-workspaces--ui-themes)
@@ -27,28 +27,30 @@
 
 ## Live Campus Demonstration & Endpoints
 
-FairLab is actively deployed and running on the campus VM (**`10.1.75.40`**). It operates behind an **Nginx reverse proxy & load balancer**, dual backend replicas under **PM2**, cross-replica event synchronization via a **Transactional Outbox tailer**, and real-time **WebSockets**.
+For a reproducible, deployment-independent engineering evaluation, see [FairLab JTP evaluation](docs/JTP_EVALUATION.md). Its measured load results apply only to the isolated local stack.
 
-The VM hostname is **`stu130_sys1`**. Its private container address (`172.17.0.2`) is for internal VM networking and may change; use `10.1.75.40` from the campus network. The deployed VM still runs SQLite WAL. The application itself now runs on PostgreSQL 16 end-to-end (validated by the full regression suite plus a two-replica runtime acceptance test on a clean database — see [`docs/POSTGRES_RUNTIME_MIGRATION_REPORT.md`](docs/POSTGRES_RUNTIME_MIGRATION_REPORT.md)); the VM cutover is the next deployment step.
+FairLab is actively deployed and running on the campus VM (**`campus-host.example`**). It operates behind an **Nginx reverse proxy & load balancer**, dual backend replicas under **PM2**, cross-replica event synchronization via a **Transactional Outbox tailer**, and real-time **WebSockets**.
+
+The campus address is shared privately with authorized demonstrators. A read-only `/health` check on 3 December 2026 reported `database: postgresql` for the live deployment. SQLite WAL remains a local development/test option; the isolated evaluation stack below uses its own PostgreSQL database. Older walkthroughs described the pre-cutover SQLite deployment and must be read as historical records.
 
 ### 1. Web Application & View Endpoints
 
 | Service / View | Live Campus URL | Description |
 | :--- | :--- | :--- |
-| **Student Dashboard** | [`http://10.1.75.40:3500/`](http://10.1.75.40:3500/) or [`/dashboard`](http://10.1.75.40:3500/dashboard) | Main landing, active reservations, instant booking |
-| **84-PC Workstation Map** | [`http://10.1.75.40:3500/book`](http://10.1.75.40:3500/book) | Interactive Block A (`6×10`) & Block B (`4×6`) visual grid |
-| **My Bookings & QR Passes** | [`http://10.1.75.40:3500/bookings`](http://10.1.75.40:3500/bookings) | Active cryptographic QR entry passes & countdown timer |
-| **Fairness Priority Score** | [`http://10.1.75.40:3500/fairness`](http://10.1.75.40:3500/fairness) | Student priority breakdown, deduction log, score floor |
-| **Student Notifications** | [`http://10.1.75.40:3500/notifications`](http://10.1.75.40:3500/notifications) | Booking confirmation inbox & real-time delivery alerts |
-| **Admin Overview** | [`http://10.1.75.40:3500/overview`](http://10.1.75.40:3500/overview) | Lab occupancy heatmap, today's schedule, pending queue |
-| **Admin Policy & Settings** | [`http://10.1.75.40:3500/settings`](http://10.1.75.40:3500/settings) | Dynamic scoring parameters, quotas, semester rollover |
-| **Admin Allocation Queue** | [`http://10.1.75.40:3500/allocation`](http://10.1.75.40:3500/allocation) | Contention resolution & batch allocation round triggers |
-| **Admin Timetable & Tickets** | [`http://10.1.75.40:3500/schedule`](http://10.1.75.40:3500/schedule) | Mon–Fri course blocking, holiday overrides & ticket drops |
-| **Admin Workstation Fleet** | [`http://10.1.75.40:3500/workstations`](http://10.1.75.40:3500/workstations) | 84-PC inventory, GPU VRAM status & maintenance toggle |
-| **Admin Student Directory** | [`http://10.1.75.40:3500/students`](http://10.1.75.40:3500/students) | Priority scores, completed bookings, penalty history |
-| **Admin Access Control Desk** | [`http://10.1.75.40:3500/access`](http://10.1.75.40:3500/access) | Turnstile gate scanner, QR check-in & check-out |
-| **Fairness Analytics** | [`http://10.1.75.40:3500/analytics`](http://10.1.75.40:3500/analytics) | Live Gini coefficient (`0.022`), Jain's index (`0.998`) |
-| **Audit Trail Log** | [`http://10.1.75.40:3500/audit`](http://10.1.75.40:3500/audit) | Immutable security & allocation transaction ledger |
+| **Student Dashboard** | [`http://campus-host.example:3500/`](http://campus-host.example:3500/) or [`/dashboard`](http://campus-host.example:3500/dashboard) | Main landing, active reservations, instant booking |
+| **84-PC Workstation Map** | [`http://campus-host.example:3500/book`](http://campus-host.example:3500/book) | Interactive Block A (`6×10`) & Block B (`4×6`) visual grid |
+| **My Bookings & QR Passes** | [`http://campus-host.example:3500/bookings`](http://campus-host.example:3500/bookings) | Active cryptographic QR entry passes & countdown timer |
+| **Fairness Priority Score** | [`http://campus-host.example:3500/fairness`](http://campus-host.example:3500/fairness) | Student priority breakdown, deduction log, score floor |
+| **Student Notifications** | [`http://campus-host.example:3500/notifications`](http://campus-host.example:3500/notifications) | Booking confirmation inbox & real-time delivery alerts |
+| **Admin Overview** | [`http://campus-host.example:3500/overview`](http://campus-host.example:3500/overview) | Lab occupancy heatmap, today's schedule, pending queue |
+| **Admin Policy & Settings** | [`http://campus-host.example:3500/settings`](http://campus-host.example:3500/settings) | Dynamic scoring parameters, quotas, semester rollover |
+| **Admin Allocation Queue** | [`http://campus-host.example:3500/allocation`](http://campus-host.example:3500/allocation) | Contention resolution & batch allocation round triggers |
+| **Admin Timetable & Tickets** | [`http://campus-host.example:3500/schedule`](http://campus-host.example:3500/schedule) | Mon–Fri course blocking, holiday overrides & ticket drops |
+| **Admin Workstation Fleet** | [`http://campus-host.example:3500/workstations`](http://campus-host.example:3500/workstations) | 84-PC inventory, GPU VRAM status & maintenance toggle |
+| **Admin Student Directory** | [`http://campus-host.example:3500/students`](http://campus-host.example:3500/students) | Priority scores, completed bookings, penalty history |
+| **Admin Access Control Desk** | [`http://campus-host.example:3500/access`](http://campus-host.example:3500/access) | Turnstile gate scanner, QR check-in & check-out |
+| **Fairness Analytics** | [`http://campus-host.example:3500/analytics`](http://campus-host.example:3500/analytics) | Live Gini coefficient (`0.022`), Jain's index (`0.998`) |
+| **Audit Trail Log** | [`http://campus-host.example:3500/audit`](http://campus-host.example:3500/audit) | Immutable security & allocation transaction ledger |
 
 ---
 
@@ -56,17 +58,17 @@ The VM hostname is **`stu130_sys1`**. Its private container address (`172.17.0.2
 
 | Target | Live Endpoint | Protocol / Port | Function & Response |
 | :--- | :--- | :--- | :--- |
-| **Health Check (LB)** | [`http://10.1.75.40:3500/health`](http://10.1.75.40:3500/health) | HTTP `GET` · Port 3500 | Round-robin load-balanced probe returning upstream instance identity (`fairlab-api-1` / `fairlab-api-2`), state version, connected WS clients, and timestamp. |
-| **Nginx Status** | [`http://10.1.75.40:4500/lb-status`](http://10.1.75.40:4500/lb-status) | HTTP `GET` · Port 4500 | Live Nginx connection metrics (`active connections`, `accepts`, `handled requests`). |
-| **Round-Robin Probe** | [`http://10.1.75.40:4500/health`](http://10.1.75.40:4500/health) | HTTP `GET` · Port 4500 | Direct probe alternating between replicas via `fairlab_rr_backends`. |
-| **Backend Replica 1 Health** | [`http://10.1.75.40:5500/health`](http://10.1.75.40:5500/health) | HTTP `GET` · Port 5500 | Direct health endpoint for `fairlab-api-1` (host port mapped to VM port 5000). |
-| **Backend Replica 2 Health** | [`http://10.1.75.40:6500/health`](http://10.1.75.40:6500/health) | HTTP `GET` · Port 6500 | Direct health endpoint for `fairlab-api-2` (host port mapped to VM port 6000). |
-| **Stack Monitor** | [`http://10.1.75.40:7500/`](http://10.1.75.40:7500/) | HTTP `GET` · Port 7500 | Read-only status summary for Nginx, both API replicas, SQLite, and PostgreSQL. |
-| **WebSocket Hub** | `ws://10.1.75.40:3500/ws` | WS · Port 3500 | Full-duplex WebSocket hub for live seat updates (`SLOT_UPDATED`), queue changes (`QUEUE_CHANGED`), and gate events. |
+| **Health Check (LB)** | [`http://campus-host.example:3500/health`](http://campus-host.example:3500/health) | HTTP `GET` · Port 3500 | Round-robin load-balanced probe returning upstream instance identity (`fairlab-api-1` / `fairlab-api-2`), state version, connected WS clients, and timestamp. |
+| **Nginx Status** | [`http://campus-host.example:4500/lb-status`](http://campus-host.example:4500/lb-status) | HTTP `GET` · Port 4500 | Live Nginx connection metrics (`active connections`, `accepts`, `handled requests`). |
+| **Round-Robin Probe** | [`http://campus-host.example:4500/health`](http://campus-host.example:4500/health) | HTTP `GET` · Port 4500 | Direct probe alternating between replicas via `fairlab_rr_backends`. |
+| **Backend Replica 1 Health** | [`http://campus-host.example:5500/health`](http://campus-host.example:5500/health) | HTTP `GET` · Port 5500 | Direct health endpoint for `fairlab-api-1` (host port mapped to VM port 5000). |
+| **Backend Replica 2 Health** | [`http://campus-host.example:6500/health`](http://campus-host.example:6500/health) | HTTP `GET` · Port 6500 | Direct health endpoint for `fairlab-api-2` (host port mapped to VM port 6000). |
+| **Stack Monitor** | [`http://campus-host.example:7500/`](http://campus-host.example:7500/) | HTTP `GET` · Port 7500 | Read-only status summary for Nginx, both API replicas, SQLite, and PostgreSQL. |
+| **WebSocket Hub** | `ws://campus-host.example:3500/ws` | WS · Port 3500 | Full-duplex WebSocket hub for live seat updates (`SLOT_UPDATED`), queue changes (`QUEUE_CHANGED`), and gate events. |
 
-SSH access to the VM uses port `2500`: `ssh -p 2500 student@10.1.75.40`. The VM's PostgreSQL listener is internal on port `5432`; do not expose its credentials or connection string in this README.
+SSH access to the VM uses port `2500`: `ssh -p 2500 student@campus-host.example`. The VM's PostgreSQL listener is internal on port `5432`; do not expose its credentials or connection string in this README.
 
-#### Sample Health Probe Response (`http://10.1.75.40:3500/health`)
+#### Sample Health Probe Response (`http://campus-host.example:3500/health`)
 ```json
 {
   "status": "ok",
@@ -131,9 +133,9 @@ SSH access to the VM uses port `2500`: `ssh -p 2500 student@10.1.75.40`. The VM'
 
 | Role | Name & Email | Password | Permissions | Scope / Views Accessible |
 | :--- | :--- | :---: | :--- | :--- |
-| **Student** | **NDS Ganesh**<br>`ganesh.k@iitbhilai.ac.in` | `demo` | Standard Student | Student Workspace (`/dashboard`, `/book`, `/bookings`, `/fairness`, `/notifications`) |
-| **Admin** | **Dr. A. K. Sharma**<br>`aksharma@iitbhilai.ac.in` | `demo` | `POLICY_ADMIN`<br>`ALLOCATION_ADMIN`<br>`ACCESS_OPERATOR` | Full Admin Workspace (`/overview`, `/settings`, `/allocation`, `/schedule`, `/workstations`, `/students`, `/analytics`, `/access`, `/audit`) |
-| **Gate Desk** | **Access Operator**<br>`accessdesk.l106@iitbhilai.ac.in` | `demo` | `ACCESS_OPERATOR` | Access Control Gate Desk (`/access` only; policy & settings blocked `403`) |
+| **Student** | **NDS Ganesh**<br>`ganesh.k@iitbhilai.ac.in` | *(provision privately)* | Standard Student | Student Workspace (`/dashboard`, `/book`, `/bookings`, `/fairness`, `/notifications`) |
+| **Admin** | **Dr. A. K. Sharma**<br>`aksharma@iitbhilai.ac.in` | *(provision privately)* | `POLICY_ADMIN`<br>`ALLOCATION_ADMIN`<br>`ACCESS_OPERATOR` | Full Admin Workspace (`/overview`, `/settings`, `/allocation`, `/schedule`, `/workstations`, `/students`, `/analytics`, `/access`, `/audit`) |
+| **Gate Desk** | **Access Operator**<br>`accessdesk.l106@iitbhilai.ac.in` | *(provision privately)* | `ACCESS_OPERATOR` | Access Control Gate Desk (`/access` only; policy & settings blocked `403`) |
 
 ---
 
@@ -485,10 +487,10 @@ npm run dev:backend                                # API now reads/writes Postgr
 ### Verified Demo Accounts (`@iitbhilai.ac.in` · Two-Role Model) — demo mode only
 | Role | Scoped Permissions | Institute Email | Password | Workspace |
 | :--- | :--- | :--- | :---: | :--- |
-| **`student`** | Standard | `ganesh.k@iitbhilai.ac.in` *(or `priya.s@iitbhilai.ac.in`, `rahul.v@iitbhilai.ac.in`)* | `demo` | Student Workspace (5 views) |
-| **`admin`** | `POLICY_ADMIN`, `ALLOCATION_ADMIN`, `ACCESS_OPERATOR` | `aksharma@iitbhilai.ac.in` | `demo` | Full Admin Workspace (9 views) |
-| **`admin`** | `ACCESS_OPERATOR` | `accessdesk.l106@iitbhilai.ac.in` | `demo` | Access Control Gate Desk |
-| **`admin`** | `ALLOCATION_ADMIN` *(no gate permission)* | `ssen@iitbhilai.ac.in` | `demo` | Admin Queue & Policy (Gate blocked `403`) |
+| **`student`** | Standard | `ganesh.k@iitbhilai.ac.in` *(or `priya.s@iitbhilai.ac.in`, `rahul.v@iitbhilai.ac.in`)* | *(provision privately)* | Student Workspace (5 views) |
+| **`admin`** | `POLICY_ADMIN`, `ALLOCATION_ADMIN`, `ACCESS_OPERATOR` | `aksharma@iitbhilai.ac.in` | *(provision privately)* | Full Admin Workspace (9 views) |
+| **`admin`** | `ACCESS_OPERATOR` | `accessdesk.l106@iitbhilai.ac.in` | *(provision privately)* | Access Control Gate Desk |
+| **`admin`** | `ALLOCATION_ADMIN` *(no gate permission)* | `ssen@iitbhilai.ac.in` | *(provision privately)* | Admin Queue & Policy (Gate blocked `403`) |
 
 ---
 
@@ -525,7 +527,7 @@ node tests/test-phase10-validation.js
 
 ## Production VM Deployment & Live Topology
 
-FairLab is actively running on the campus VM (**`10.1.75.40`**) with the following production architecture:
+FairLab is actively running on the campus VM (**`campus-host.example`**) with the following production architecture:
 
 | Component | Port Mapping | Process / Manager | Configuration |
 | :--- | :--- | :--- | :--- |
@@ -546,8 +548,8 @@ pm2 status
 pm2 logs --lines 50
 
 # Probe load balancer round-robin distribution
-curl -sI http://10.1.75.40:3500/health | grep -E 'X-FairLab-Instance|X-Upstream-Addr'
-curl -s http://10.1.75.40:4500/lb-status
+curl -sI http://campus-host.example:3500/health | grep -E 'X-FairLab-Instance|X-Upstream-Addr'
+curl -s http://campus-host.example:4500/lb-status
 ```
 
 ---

@@ -1,6 +1,6 @@
 # FairLab: SQLite → PostgreSQL Production Cutover
 
-**Scope:** This procedure moves the live FairLab data on the campus VM (`stu130_sys1`, `10.1.75.40`) from SQLite to PostgreSQL. It verifies that every row arrived intact, switches both API replicas over, and covers rollback.
+**Scope:** This procedure moves the live FairLab data on the campus VM (`stu130_sys1`, `campus-host.example`) from SQLite to PostgreSQL. It verifies that every row arrived intact, switches both API replicas over, and covers rollback.
 
 **Rules:**
 - Nothing in the tooling switches production on its own.
@@ -56,7 +56,7 @@ Purpose: get the new code (which contains maintenance mode and the guard) runnin
 Have real admin passwords ready (`backend/scripts/set-password.js`) if that matters for your users.
 
 ```bash
-ssh -p 2500 student@10.1.75.40
+ssh -p 2500 student@campus-host.example
 cd ~/fairlab
 cp .env ~/fairlab-cutover-env.backup            # keep the original
 # 1. Disable DATABASE_URL so the new code stays on SQLite (guard would refuse otherwise):

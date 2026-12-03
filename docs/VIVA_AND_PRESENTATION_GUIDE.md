@@ -85,10 +85,10 @@
 | Shared **SQLite WAL** live persistence (`fairlab-api-1` + `fairlab-api-2` on 1 VM) | Full async **PostgreSQL 16** runtime cutover for multi-host scaling |
 | Cross-replica WebSocket event propagation (`431 ms` measured via outbox tailer) | Multi-host horizontal deployment (with Redis Pub/Sub if needed) |
 | Honest GPU telemetry reporting (`—`, zero synthetic data) | Live NVIDIA-SMI telemetry agents installed on L-106 PCs |
-| Private campus VM HTTP deployment (`http://10.1.75.40:3500`) | HTTPS TLS termination at Nginx for untrusted networks |
+| Private campus VM HTTP deployment (`http://campus-host.example:3500`) | HTTPS TLS termination at Nginx for untrusted networks |
 
-### Slide 12 — Live Demonstration (8-Step Flow on `http://10.1.75.40:3500`)
-- Follow the exact 8-step flow in `local_prep/DEMO_WALKTHROUGH.md` directly on `http://10.1.75.40:3500` & `http://10.1.75.40:7500`.
+### Slide 12 — Live Demonstration (8-Step Flow on `http://campus-host.example:3500`)
+- Follow the exact 8-step flow in `local_prep/DEMO_WALKTHROUGH.md` directly on `http://campus-host.example:3500` & `http://campus-host.example:7500`.
 
 ---
 
