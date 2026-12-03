@@ -5,6 +5,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const config = require('./config');
+const { observeRequests, serveMetrics } = require('./services/metrics');
 const { getDb } = require('./db/database');
 const { seedDatabase, getTodayDateString } = require('./db/seed');
 const {
@@ -85,6 +86,8 @@ app.use((req, res, next) => {
 
 // Cap JSON body size to prevent DoS / oversized payload crashes
 app.use(express.json({ limit: '64kb' }));
+app.use(observeRequests);
+app.get('/internal/metrics', serveMetrics);
 
 // Clean 400 response for malformed JSON syntax instead of crashing to 500
 app.use((err, req, res, next) => {

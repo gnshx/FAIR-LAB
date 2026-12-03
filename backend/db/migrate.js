@@ -27,11 +27,13 @@ function listMigrations() {
 }
 
 function runMigrations(db, { log = console.log } = {}) {
-  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+  // Even IF NOT EXISTS can race on PostgreSQL's underlying type creation when
+  // two fresh replicas boot together. Hold the same cross-replica writer lock.
+  db.transaction(() => db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version VARCHAR(128) PRIMARY KEY,
     checksum CHAR(64) NOT NULL,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`);
+  )`))();
 
   const applied = [];
   for (const m of listMigrations()) {
