@@ -21,4 +21,6 @@ __pycache__/
 *.pyc
 CLAUDE.local.md
 .gravitas/
+eval/.env.eval
+eval/.metrics-token
 .gravitas/

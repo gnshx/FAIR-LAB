@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+eval/.env.eval
+eval/.metrics-token
+**/node_modules
+**/__pycache__
+backend/*.db*
+frontend/dist
+local_prep
+.gravitas

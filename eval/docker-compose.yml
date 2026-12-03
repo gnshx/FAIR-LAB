@@ -1,0 +1,79 @@
+name: fairlab-eval
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fairlab_eval
+      POSTGRES_PASSWORD: ${EVAL_POSTGRES_PASSWORD:?run eval/init-secrets.sh}
+      POSTGRES_DB: fairlab_eval
+    ports:
+      - '127.0.0.1:55432:5432'
+    volumes:
+      - eval_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U fairlab_eval -d fairlab_eval']
+      interval: 5s
+      retries: 20
+
+  app-a: &app
+    build: { context: .., dockerfile: eval/Dockerfile }
+    environment: &appenv
+      NODE_ENV: production
+      PORT: 5000
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://fairlab_eval:${EVAL_POSTGRES_PASSWORD}@postgres:5432/fairlab_eval
+      JWT_SECRET: ${EVAL_JWT_SECRET:?run eval/init-secrets.sh}
+      HMAC_SECRET: ${EVAL_HMAC_SECRET:?run eval/init-secrets.sh}
+      FAIRLAB_METRICS_TOKEN: ${EVAL_METRICS_TOKEN:?run eval/init-secrets.sh}
+      FAIRLAB_DEMO_MODE: '0'
+    ports: ['127.0.0.1:5511:5000']
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  app-b:
+    <<: *app
+    environment: *appenv
+    ports: ['127.0.0.1:5512:5000']
+
+  gateway:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports: ['127.0.0.1:5510:8080']
+    depends_on: [app-a, app-b]
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    user: '${EVAL_UID:-1000}:${EVAL_GID:-1000}'
+    command: ['--config.file=/etc/prometheus/prometheus.yml']
+    tmpfs:
+      - /prometheus:uid=${EVAL_UID:-1000},gid=${EVAL_GID:-1000}
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./.metrics-token:/etc/prometheus/metrics-token:ro
+    ports: ['127.0.0.1:59090:9090']
+    depends_on: [app-a, app-b]
+
+  grafana:
+    image: grafana/grafana:11.6.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${EVAL_GRAFANA_PASSWORD:?run eval/init-secrets.sh}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ['127.0.0.1:53000:3000']
+    depends_on: [prometheus]
+
+  k6:
+    image: grafana/k6:0.57.0
+    profiles: [load]
+    volumes:
+      - ./k6:/scripts:ro
+    environment:
+      BASE_URL: http://gateway:8080
+    entrypoint: ['k6', 'run', '/scripts/read-only.js']
+    depends_on: [gateway]
+
+volumes:
+  eval_pg:

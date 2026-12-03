@@ -1,0 +1,13 @@
+{
+  "title": "FairLab evaluation",
+  "uid": "fairlab-eval",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {"id": 1, "title": "Requests per second", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}, "targets": [{"expr": "sum by (instance) (rate(fairlab_http_requests_total[1m]))"}]},
+    {"id": 2, "title": "p95 request latency", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}, "targets": [{"expr": "histogram_quantile(0.95, sum by (le, instance) (rate(fairlab_http_request_duration_seconds_bucket[5m])))"}]},
+    {"id": 3, "title": "5xx responses per second", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}, "targets": [{"expr": "sum by (instance) (rate(fairlab_http_requests_total{status=~\"5..\"}[1m]))"}]},
+    {"id": 4, "title": "Scrape health", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}, "targets": [{"expr": "up{job=\"fairlab\"}"}]}
+  ]
+}
