@@ -32,9 +32,93 @@ function hosts() {
   ));
 }
 
-router.get('/hosts', (req, res) => {
+function getBridgeConfig() {
+  const key = process.env.FAIRLAB_DIAGNOSTIC_SSH_KEY;
+  if (!key || !key.startsWith('/') || /[\r\n\0]/.test(key)) {
+    return { errorStatus: 503, error: 'Server SSH key is not configured', code: 'DIAGNOSTIC_SSH_KEY_UNCONFIGURED' };
+  }
+  const bridgeIp = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_IP;
+  const bridgeUser = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_USER;
+  if (bridgeIp && (net.isIP(bridgeIp) !== 4 || !/^10\./.test(bridgeIp) || !/^[a-z_][a-z0-9_-]{0,31}$/.test(bridgeUser || ''))) {
+    return { errorStatus: 503, error: 'Diagnostic bridge is misconfigured', code: 'DIAGNOSTIC_BRIDGE_MISCONFIGURED' };
+  }
+  return { key, bridgeIp, bridgeUser };
+}
+
+function buildSshArgs(id, host, command, cfg, connectTimeout = 5) {
+  return [
+    '-F', '/dev/null', '-i', cfg.key, '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+    '-o', 'StrictHostKeyChecking=yes', '-o', `ConnectTimeout=${connectTimeout}`, '-o', 'ConnectionAttempts=1',
+    '-o', 'NumberOfPasswordPrompts=0', '-o', 'LogLevel=ERROR', '--',
+    cfg.bridgeIp ? `${cfg.bridgeUser}@${cfg.bridgeIp}` : `${host.user}@${host.ip}`,
+    cfg.bridgeIp ? `${id} ${command}` : command
+  ];
+}
+
+const PROBE_CACHE_TTL_MS = 15000;
+let cachedProbe = null;
+let inFlightProbe = null;
+
+function probeSingleHost(id, host, cfg) {
+  return new Promise((resolve) => {
+    const args = buildSshArgs(id, host, 'who', cfg, 3);
+    const child = spawn('ssh', args, {
+      stdio: ['ignore', 'ignore', 'ignore'],
+      env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '/nonexistent' }
+    });
+    let done = false;
+    const finish = (reachable) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve([id, reachable ? 'reachable' : 'unreachable']);
+    };
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      finish(false);
+    }, 5000);
+    child.on('error', () => finish(false));
+    child.on('close', (code) => finish(code === 0));
+  });
+}
+
+async function probeAllHosts({ force = false } = {}) {
+  const configured = hosts();
+  const hostIds = Object.keys(configured);
+  if (!force && cachedProbe && (Date.now() - cachedProbe.ts) < PROBE_CACHE_TTL_MS) {
+    return cachedProbe.result;
+  }
+  if (inFlightProbe) return inFlightProbe;
+  const cfg = getBridgeConfig();
+  if (cfg.error) {
+    return { hosts: hostIds, reachable: [], statusByHost: {}, checkedAt: null };
+  }
+  inFlightProbe = (async () => {
+    const pairs = await Promise.all(hostIds.map((id) => probeSingleHost(id, configured[id], cfg)));
+    const statusByHost = Object.fromEntries(pairs);
+    const reachable = pairs.filter(([, status]) => status === 'reachable').map(([id]) => id);
+    const result = { hosts: hostIds, reachable, statusByHost, checkedAt: new Date().toISOString() };
+    cachedProbe = { ts: Date.now(), result };
+    return result;
+  })();
+  try {
+    return await inFlightProbe;
+  } finally {
+    inFlightProbe = null;
+  }
+}
+
+router.get('/hosts', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ hosts: Object.keys(hosts()) });
+  if (req.query.probe === '1') {
+    const result = await probeAllHosts({ force: req.query.refresh === '1' });
+    return res.json(result);
+  }
+  const hostIds = Object.keys(hosts());
+  if (cachedProbe && (Date.now() - cachedProbe.ts) < PROBE_CACHE_TTL_MS) {
+    return res.json({ ...cachedProbe.result, hosts: hostIds });
+  }
+  res.json({ hosts: hostIds });
 });
 
 router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 45 }), (req, res) => {
@@ -47,20 +131,11 @@ router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 45
   if (!host) {
     return res.status(404).json({ error: 'No diagnostic host configured for this workstation', code: 'DIAGNOSTIC_HOST_NOT_FOUND' });
   }
-  const key = process.env.FAIRLAB_DIAGNOSTIC_SSH_KEY;
-  if (!key || !key.startsWith('/') || /[\r\n\0]/.test(key)) {
-    return res.status(503).json({ error: 'Server SSH key is not configured', code: 'DIAGNOSTIC_SSH_KEY_UNCONFIGURED' });
+  const cfg = getBridgeConfig();
+  if (cfg.error) {
+    return res.status(cfg.errorStatus).json({ error: cfg.error, code: cfg.code });
   }
-  const bridgeIp = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_IP;
-  const bridgeUser = process.env.FAIRLAB_DIAGNOSTIC_BRIDGE_USER;
-  if (bridgeIp && (net.isIP(bridgeIp) !== 4 || !/^10\./.test(bridgeIp) || !/^[a-z_][a-z0-9_-]{0,31}$/.test(bridgeUser || ''))) {
-    return res.status(503).json({ error: 'Diagnostic bridge is misconfigured', code: 'DIAGNOSTIC_BRIDGE_MISCONFIGURED' });
-  }
-  const args = ['-F', '/dev/null', '-i', key, '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
-    '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=5', '-o', 'ConnectionAttempts=1',
-    '-o', 'NumberOfPasswordPrompts=0', '-o', 'LogLevel=ERROR', '--',
-    bridgeIp ? `${bridgeUser}@${bridgeIp}` : `${host.user}@${host.ip}`,
-    bridgeIp ? `${req.params.id} ${command}` : command];
+  const args = buildSshArgs(req.params.id, host, command, cfg, 5);
   const child = spawn('ssh', args, { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '/nonexistent' } });
   let output = '';
   let tooLarge = false;
@@ -108,4 +183,5 @@ router.get('/:id/:command', createRateLimiter({ windowMs: 60000, maxRequests: 45
   });
 });
 
+router.probeAllHosts = probeAllHosts;
 module.exports = router;

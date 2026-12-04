@@ -93,6 +93,12 @@ router.post('/login', loginRateLimiter, validateBody(loginSchema), loginAccountR
   const token = signAuthToken(normalizedUser);
   setSessionCookie(res, token);
 
+  if (normalizedUser.role === 'admin' && process.env.NODE_ENV !== 'test') {
+    try {
+      require('./remoteDiagnostics').probeAllHosts({ force: true }).catch(() => {});
+    } catch {}
+  }
+
   const activeSem = db.prepare("SELECT * FROM semesters WHERE status = 'active' LIMIT 1").get();
   let fairness = null;
   if (activeSem) {
@@ -201,6 +207,12 @@ router.post('/switch-user', validateBody(switchUserSchema), (req, res) => {
   const normalizedUser = { ...user, permissions: parsePermissions(user.permissions) };
   const token = signAuthToken(normalizedUser);
   setSessionCookie(res, token);
+
+  if (normalizedUser.role === 'admin' && process.env.NODE_ENV !== 'test') {
+    try {
+      require('./remoteDiagnostics').probeAllHosts({ force: true }).catch(() => {});
+    } catch {}
+  }
   res.json({ success: true, token, user: normalizedUser });
 });
 

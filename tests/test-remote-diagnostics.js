@@ -36,7 +36,7 @@ childProcess.spawn = (cmd, args, opts) => {
     }
   };
   if (typeof nextSpawnBehavior?.run === 'function') {
-    setImmediate(() => nextSpawnBehavior.run(child));
+    setImmediate(() => nextSpawnBehavior.run(child, args));
   }
   return child;
 };
@@ -196,6 +196,23 @@ function httpRequest(port, method, pathname, headers = {}) {
     const overlapErr = await httpRequest(port, 'GET', '/api/v2/remote-diagnostics/L106-PC-01/nvidia-smi', adminHeaders);
     assert.equal(overlapErr.status, 502);
     assert.equal(overlapErr.body.code, 'DIAGNOSTIC_SPAWN_ERROR');
+
+    // 9. Parallel host probe (?probe=1&refresh=1) reports reachable vs unreachable
+    process.env.FAIRLAB_DIAGNOSTIC_HOSTS_JSON = JSON.stringify({
+      'L106-PC-01': { ip: '100.64.0.10', user: 'cse' },
+      'L106-PC-02': { ip: '100.64.0.11', user: 'cse' }
+    });
+    nextSpawnBehavior = {
+      run: (child, args) => {
+        const isPc01 = Array.isArray(args) && args.some(a => String(a).includes('100.64.0.10'));
+        child.emit('close', isPc01 ? 0 : 255);
+      }
+    };
+    const probeRes = await httpRequest(port, 'GET', '/api/v2/remote-diagnostics/hosts?probe=1&refresh=1', adminHeaders);
+    assert.equal(probeRes.status, 200);
+    assert.deepEqual(probeRes.body.reachable, ['L106-PC-01']);
+    assert.equal(probeRes.body.statusByHost['L106-PC-01'], 'reachable');
+    assert.equal(probeRes.body.statusByHost['L106-PC-02'], 'unreachable');
 
     console.log('✅ Remote diagnostics error-handling, RBAC, and concurrency tests PASSED');
   } finally {

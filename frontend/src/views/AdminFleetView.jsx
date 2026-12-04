@@ -3,33 +3,53 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 export default function AdminFleetView() {
   const [workstations, setWorkstations] = useState([]);
   const [configured, setConfigured] = useState([]);
+  const [statusByHost, setStatusByHost] = useState({});
+  const [checkedAt, setCheckedAt] = useState(null);
   const [selected, setSelected] = useState(null);
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [probing, setProbing] = useState(true);
   const [running, setRunning] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (forceProbe = false) => {
+    if (forceProbe) setProbing(true);
     try {
+      const probeUrl = forceProbe
+        ? '/api/v2/remote-diagnostics/hosts?probe=1&refresh=1'
+        : '/api/v2/remote-diagnostics/hosts?probe=1';
       const [availability, hosts] = await Promise.all([
         fetch('/api/v1/availability?labId=L106', { cache: 'no-store' }),
-        fetch('/api/v2/remote-diagnostics/hosts', { cache: 'no-store' })
+        fetch(probeUrl, { cache: 'no-store' })
       ]);
       if (!availability.ok || !hosts.ok) throw new Error('Fleet information is unavailable');
-      setWorkstations((await availability.json()).workstations || []);
-      setConfigured((await hosts.json()).hosts || []);
+      const availData = await availability.json();
+      const hostsData = await hosts.json();
+      setWorkstations(availData.workstations || []);
+      setConfigured(hostsData.hosts || []);
+      setStatusByHost(hostsData.statusByHost || {});
+      setCheckedAt(hostsData.checkedAt || null);
       setError('');
     } catch (err) { setError(err.message); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setProbing(false); }
   }, []);
 
-  useEffect(() => { refresh(); const timer = setInterval(refresh, 30000); return () => clearInterval(timer); }, [refresh]);
+  useEffect(() => {
+    refresh(false);
+    const timer = setInterval(() => refresh(false), 30000);
+    return () => clearInterval(timer);
+  }, [refresh]);
 
   const summary = useMemo(() => {
     const total = workstations.length;
     const booked = workstations.filter(w => w.slot_status === 'BOOKED').length;
     return { total, booked, percentage: total ? Math.round(booked * 100 / total) : 0 };
   }, [workstations]);
+
+  const reachableCount = useMemo(
+    () => configured.filter(id => statusByHost[id] === 'reachable').length,
+    [configured, statusByHost]
+  );
 
   async function runDiagnostic(id, command = 'nvidia-smi') {
     setSelected(id); setReport(null); setError(''); setRunning(true);
@@ -46,12 +66,23 @@ export default function AdminFleetView() {
 
   const configuredSet = new Set(configured);
   return <div className="flex flex-col gap-5">
-    <div><h1 className="text-[26px] font-bold text-ink">Fleet diagnostics</h1>
-      <p className="text-[13px] text-ink-3">Live booking status and server-run GPU diagnostics for Lab L-106</p></div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 className="text-[26px] font-bold text-ink">Fleet diagnostics</h1>
+        <p className="text-[13px] text-ink-3">Live booking status and server-run GPU diagnostics for Lab L-106</p></div>
+      <button type="button" disabled={probing || running} onClick={() => refresh(true)}
+        className="px-3.5 py-2 rounded-lg border border-line bg-surface text-xs font-medium text-ink hover:border-accent disabled:opacity-50">
+        {probing ? 'Checking SSH…' : 'Refresh SSH status'}
+      </button>
+    </div>
     <section className="rounded-xl border border-line bg-surface p-5" aria-label="Fleet booking summary">
       <div className="flex justify-between text-sm font-semibold text-ink"><span>Booked now</span><span>{summary.booked}/{summary.total || '—'} · {summary.percentage}%</span></div>
       <div className="mt-3 h-3 rounded-full bg-sunk overflow-hidden"><div className="h-full bg-accent" style={{ width: `${summary.percentage}%` }} /></div>
-      <p className="mt-2 text-xs text-ink-3">{configured.length} systems configured for SSH diagnostics. Unconfigured systems remain visible below.</p>
+      <p className="mt-2 text-xs text-ink-3">
+        {probing && Object.keys(statusByHost).length === 0
+          ? `Checking SSH reachability across ${configured.length} configured systems…`
+          : `${reachableCount}/${configured.length} configured systems reachable via SSH (green). Offline or unconfigured systems are disabled.`}
+        {checkedAt ? ` · Updated ${new Date(checkedAt).toLocaleTimeString()}` : ''}
+      </p>
     </section>
     {error && <p role="alert" className="text-sm text-bad">{error}</p>}
     {loading ? <p className="text-sm text-ink-3">Loading systems…</p> :
@@ -60,12 +91,28 @@ export default function AdminFleetView() {
           const id = ws.machine_id;
           const booked = ws.slot_status === 'BOOKED';
           const enabled = configuredSet.has(id);
-          return <button key={id} type="button" disabled={!enabled || running} onClick={() => runDiagnostic(id)}
-            title={enabled ? `${id}: run nvidia-smi` : `${id}: SSH diagnostic not configured`}
-            className={`rounded-lg border p-2 text-left text-xs min-h-[70px] ${selected === id ? 'ring-2 ring-accent' : ''} ${booked ? 'bg-accent-soft border-accent-line' : 'bg-surface border-line'} ${enabled ? 'hover:border-accent' : 'opacity-65 cursor-not-allowed'}`}>
+          const sshStatus = enabled ? statusByHost[id] : null;
+          const isReachable = sshStatus === 'reachable';
+          const isUnreachable = enabled && sshStatus === 'unreachable';
+          const canClick = isReachable && !running;
+          const tileTone = isReachable
+            ? 'bg-ok-soft border-ok-line hover:border-ok'
+            : booked
+              ? 'bg-accent-soft border-accent-line'
+              : 'bg-surface border-line';
+          const statusLabel = !enabled
+            ? 'No SSH'
+            : isReachable
+              ? 'SSH online'
+              : isUnreachable
+                ? 'SSH offline'
+                : 'Checking…';
+          return <button key={id} type="button" disabled={!canClick} onClick={() => runDiagnostic(id)}
+            title={!enabled ? `${id}: SSH diagnostic not configured` : isReachable ? `${id}: SSH online — click to run nvidia-smi` : isUnreachable ? `${id}: SSH offline / unreachable` : `${id}: checking SSH reachability`}
+            className={`rounded-lg border p-2 text-left text-xs min-h-[70px] ${selected === id ? 'ring-2 ring-ok' : ''} ${tileTone} ${isReachable ? '' : 'opacity-60 cursor-not-allowed'}`}>
             <span className="block font-semibold text-ink truncate">{ws.display_label || id}</span>
             <span className="block text-ink-3">{ws.slot_status || 'Unknown'}</span>
-            <span className="block text-ink-3">{enabled ? 'Configured' : 'No SSH'}</span>
+            <span className={`block font-medium ${isReachable ? 'text-ok' : 'text-ink-3'}`}>{statusLabel}</span>
           </button>;
         })}
       </div>}
